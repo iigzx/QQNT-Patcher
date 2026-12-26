@@ -157,12 +157,22 @@ public class NeoPacker {
             if (enableSign && keyOrStoreFile != null && keyOrStoreFile.isFile()) {
                 System.out.println("[NeoPacker] 正在执行 V2 签名...");
                 GenericSignatureKey sigKey = null;
+                // 签名凭据优先读环境变量（CI secrets），缺省回落到内置 debug keystore 的三件套
+                String ksPass = System.getenv("KEYSTORE_PASSWORD");
+                if (ksPass == null || ksPass.isEmpty()) ksPass = "android";
+                String ksAlias = System.getenv("KEY_ALIAS");
+                if (ksAlias == null || ksAlias.isEmpty()) ksAlias = "androiddebugkey";
+                String ksKeyPass = System.getenv("KEY_PASSWORD");
+                if (ksKeyPass == null || ksKeyPass.isEmpty()) ksKeyPass = "android";
+                System.out.println("[NeoPacker] 签名凭据: alias=" + ksAlias
+                        + " storePass=" + (ksPass.equals("android") ? "default" : "env")
+                        + " keyPass=" + (ksKeyPass.equals("android") ? "default" : "env"));
                 KeyStore ks = KeyStore.getInstance(KeyStore.getDefaultType());
                 try (InputStream is = new FileInputStream(keyOrStoreFile)) {
-                    ks.load(is, "android".toCharArray());
+                    ks.load(is, ksPass.toCharArray());
                 }
                 KeyStore.PrivateKeyEntry entry = (KeyStore.PrivateKeyEntry) ks.getEntry(
-                        "androiddebugkey", new KeyStore.PasswordProtection("android".toCharArray())
+                        ksAlias, new KeyStore.PasswordProtection(ksKeyPass.toCharArray())
                 );
                 if (entry != null) {
                     sigKey = new GenericSignatureKey(entry.getPrivateKey(), (X509Certificate) entry.getCertificate());
