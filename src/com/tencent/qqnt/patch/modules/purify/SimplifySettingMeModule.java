@@ -143,7 +143,7 @@ public class SimplifySettingMeModule implements IPatchModule {
         if (count > 0 && hideRed) {
             rightText = count + " 项 / 去红点";
         } else if (count > 0) {
-            rightText = "已隐藏 " + count + " 项";
+            rightText = "已选 " + count + " 项";
         } else if (hideRed) {
             rightText = "仅去红点";
         } else {
@@ -166,7 +166,7 @@ public class SimplifySettingMeModule implements IPatchModule {
         final Set<String> pending = new LinkedHashSet<>(getHiddenIds());
         final boolean[] pendingHideRed = new boolean[]{ isHideRedDotConfigOn() };
 
-        SettingDialogBuilder builder = SettingDialogBuilder.build(activity, "侧边栏精简（勾选 = 隐藏）");
+        SettingDialogBuilder builder = SettingDialogBuilder.build(activity, "侧边栏精简");
 
         builder.addSwitch("隐藏红点推广", null, pendingHideRed[0], checked -> pendingHideRed[0] = checked);
 
