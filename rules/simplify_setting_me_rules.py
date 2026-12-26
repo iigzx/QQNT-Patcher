@@ -91,6 +91,8 @@ def build_simplify_setting_me_rules(dex_data_dict):
     panel_refresh_method = None
     panel_refresh_is_private = True
     panel_red_dot_method = None
+    # 红点推送方法里 AppInfo 那个参数占的寄存器：正常 (String,AppInfo) 是 p2；9.2.50 反序 (AppInfo,String) 是 p1
+    panel_red_dot_arg = "p2"
 
     list_section_cls = None
     financial_runnable_cls = None
@@ -149,11 +151,17 @@ def build_simplify_setting_me_rules(dex_data_dict):
         # 2c. 定位 LiveData 异步更新列表方法 (原 o9) 及红点更新方法 (原 A9)
         expected_live_proto = f"({PANEL_PART_CLS}Ljava/util/List;)V"
         expected_red_dot_proto = f"(Ljava/lang/String;{APP_INFO_CLS})V"
+        # 9.2.50 起参数反序：(AppInfo, String)V —— 此时 AppInfo 是 p1 而不是 p2
+        reversed_red_dot_proto = f"({APP_INFO_CLS}Ljava/lang/String;)V"
         for m_name, proto_desc, _, _, access_flags in p.get_class_methods(c_idx):
             if proto_desc == expected_live_proto and (access_flags & 0x0008):
                 panel_live_update_method = f"{m_name}{proto_desc}"
             elif proto_desc == expected_red_dot_proto and (access_flags & 0x0008) == 0:
                 panel_red_dot_method = f"{m_name}{proto_desc}"
+                panel_red_dot_arg = "p2"
+            elif proto_desc == reversed_red_dot_proto and (access_flags & 0x0008) == 0 and not panel_red_dot_method:
+                panel_red_dot_method = f"{m_name}{proto_desc}"
+                panel_red_dot_arg = "p1"
         break
 
     # 2d. 降级从 QQSettingMeMenuConfigBeanV3.<init>(Z)V 提取 getPluginID()
@@ -302,7 +310,7 @@ def build_simplify_setting_me_rules(dex_data_dict):
     move-result v0
     if-eqz v0, :cond_pass_setting_me_red_dot
     const/4 v0, 0x0
-    move-object/16 p2, v0
+    move-object/16 {panel_red_dot_arg}, v0
     :cond_pass_setting_me_red_dot
 """
     })
