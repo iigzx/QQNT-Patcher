@@ -56,6 +56,7 @@ public class ZzzSettingFragment {
 
     public static void start(Context context, String pageType, String category, String searchTitle) {
         try {
+            com.tencent.qqnt.patch.util.PLog.i("Search", "start: page=" + pageType + " cat=" + category + " title=" + searchTitle);
             ClassLoader cl = context.getClassLoader();
             Intent intent = new Intent();
             intent.putExtra(EXTRA_FLAG, true);
@@ -73,6 +74,7 @@ public class ZzzSettingFragment {
             Method startMethod = activityClass.getMethod("start", Context.class, Intent.class, Class.class);
             startMethod.invoke(null, context, intent, fragmentClass);
         } catch (Throwable t) {
+            com.tencent.qqnt.patch.util.PLog.e("Search", "start 失败", t);
             ToastHelper.show(context, "打开设置失败: " + t.getMessage());
         }
     }
@@ -80,6 +82,7 @@ public class ZzzSettingFragment {
     public static boolean onHijackViewCreated(Object fragment, View view, Bundle bundle) {
         try {
             PatchBootstrap.ensureStarted();
+            com.tencent.qqnt.patch.util.PLog.i("Search", "onHijackViewCreated 进入");
 
             Method getActivityMethod = fragment.getClass().getMethod("getActivity");
             Activity activity = (Activity) getActivityMethod.invoke(fragment);
@@ -116,6 +119,7 @@ public class ZzzSettingFragment {
             renderSettingsList(fragment, activity, cl, pageType, category);
             return true;
         } catch (Throwable t) {
+            com.tencent.qqnt.patch.util.PLog.e("Search", "onHijackViewCreated 异常", t);
             return false;
         }
     }

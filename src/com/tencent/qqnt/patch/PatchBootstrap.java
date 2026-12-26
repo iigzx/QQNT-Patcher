@@ -5,6 +5,7 @@ import com.tencent.qqnt.patch.config.ConfigManager;
 import com.tencent.qqnt.patch.config.FeatureConfig;
 import com.tencent.qqnt.patch.config.UpdateHelper;
 import com.tencent.qqnt.patch.plugin.PluginManager;
+import com.tencent.qqnt.patch.util.CrashLogger;
 import com.tencent.qqnt.patch.util.CustomIconHelper;
 import com.tencent.qqnt.patch.util.PLog;
 
@@ -20,6 +21,8 @@ public class PatchBootstrap {
         synchronized (PatchBootstrap.class) {
             if (sStarted) return;
             sStarted = true;
+
+            CrashLogger.install();
 
             ConfigManager.ensureCacheLoaded();
             PLog.i(TAG, "QQNT-Patcher " + ConfigManager.VERSION + " 引擎冷启动初始化完成");
