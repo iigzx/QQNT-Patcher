@@ -325,3 +325,12 @@ def run_stage1(ctx):
         if not (os.path.exists(icon_patcher_class) and os.path.getmtime(icon_patcher_class) >= os.path.getmtime(icon_patcher_src)):
             _compile_java_tree(ctx, [icon_patcher_src], ctx.engine_bin, [ctx.arsclib_jar])
             ctx.log("OK", "编译 IconManifestPatcher 图标/Manifest 修补引擎")
+
+    # 7. 编译 ZzzProviderManifestPatcher.java（注册私有存储 DocumentsProvider）
+    provider_patcher_src = os.path.join(ctx.tools_dir, "ZzzProviderManifestPatcher.java")
+    provider_patcher_class = os.path.join(ctx.engine_bin, "com/tencent/qqnt/patcher/ZzzProviderManifestPatcher.class")
+
+    if os.path.isfile(provider_patcher_src) and os.path.isfile(ctx.arsclib_jar):
+        if not (os.path.exists(provider_patcher_class) and os.path.getmtime(provider_patcher_class) >= os.path.getmtime(provider_patcher_src)):
+            _compile_java_tree(ctx, [provider_patcher_src], ctx.engine_bin, [ctx.arsclib_jar])
+            ctx.log("OK", "编译 ZzzProviderManifestPatcher 私有存储提供器注册引擎")

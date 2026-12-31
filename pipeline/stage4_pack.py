@@ -112,6 +112,31 @@ def _prepare_custom_icons(ctx, inject_dir, injected_summary):
     injected_summary["custom_names"] = len(name_lines)
 
 
+def _prepare_private_storage_provider(ctx, inject_dir, injected_summary):
+    """注册 ZzzDocumentsProvider（manifest 里 enabled=false，由「允许三方APP访问私有存储」开关在运行期启用）"""
+    if "priv_storage" not in ctx.active_features:
+        return
+    patcher_class = os.path.join(ctx.engine_bin, "com/tencent/qqnt/patcher/ZzzProviderManifestPatcher.class")
+    if not os.path.isfile(ctx.arsclib_jar) or not os.path.isfile(patcher_class):
+        ctx.log("WARN", "缺少 arsclib.jar 或 ZzzProviderManifestPatcher，跳过私有存储提供器注册")
+        return
+
+    out_manifest = os.path.join(inject_dir, "AndroidManifest.xml")
+    # 若 IconManifestPatcher 已改过清单，就在它的产物上继续加 provider
+    in_manifest = out_manifest if os.path.isfile(out_manifest) else "-"
+    cp = ctx.join_classpath(ctx.engine_bin, ctx.arsclib_jar)
+    cmd = [
+        "java", "-Xms128m", "-Xmx512m", "-cp", cp,
+        "com.tencent.qqnt.patcher.ZzzProviderManifestPatcher",
+        ctx.input_apk, in_manifest, out_manifest,
+    ]
+    ret = ctx.run_cmd_stream(cmd)
+    if ret != 0 or not os.path.isfile(out_manifest):
+        ctx.log("ERR", "ZzzProviderManifestPatcher 执行失败，跳过私有存储提供器注册")
+        return
+    injected_summary["provider"] = 1
+
+
 def run_stage4(ctx):
     ctx.print_stage_header(4, 5, "Assemble Assets & Payload")
 
@@ -126,7 +151,8 @@ def run_stage4(ctx):
         "sos": [],
         "assets": [],
         "custom_icons": 0,
-        "custom_names": 0
+        "custom_names": 0,
+        "provider": 0
     }
 
     for local_path, in_zip_name in ctx.modified_dex_files:
@@ -228,6 +254,9 @@ def run_stage4(ctx):
     # 注入自定义图标与名称（修改 AndroidManifest.xml + resources.arsc + res/ + assets/icons/）
     _prepare_custom_icons(ctx, inject_dir, injected_summary)
 
+    # 注册私有存储文档提供器（同一份 AndroidManifest.xml 上继续追加 <provider>）
+    _prepare_private_storage_provider(ctx, inject_dir, injected_summary)
+
     print(f"  {Colors.CYAN}┌{Colors.RESET} 注入产物清单汇总:")
     print(f"  {Colors.CYAN}│{Colors.RESET}  ├─ 重构宿主 DEX  : {Colors.BOLD}{injected_summary['host_dex']}{Colors.RESET} 个分包")
     print(f"  {Colors.CYAN}│{Colors.RESET}  ├─ 注入扩展 DEX  : {Colors.BOLD}{injected_summary['extra_dex']}{Colors.RESET} 个分包")
@@ -236,6 +265,8 @@ def run_stage4(ctx):
         print(f"  {Colors.CYAN}│{Colors.RESET}  ├─ 原生 Native 库: {Colors.BOLD}{so_desc}{Colors.RESET}")
     if injected_summary["custom_icons"] > 0 or injected_summary["custom_names"] > 0:
         print(f"  {Colors.CYAN}│{Colors.RESET}  ├─ 自定义桌面方案: {Colors.BOLD}{injected_summary['custom_icons']}{Colors.RESET} 套图标 / {Colors.BOLD}{injected_summary['custom_names']}{Colors.RESET} 条名称绑定")
+    if injected_summary.get("provider"):
+        print(f"  {Colors.CYAN}│{Colors.RESET}  ├─ 私有存储提供器: {Colors.BOLD}ZzzDocumentsProvider{Colors.RESET} (manifest enabled=false)")
     print(f"  {Colors.CYAN}│{Colors.RESET}  └─ 挂载静态资产  : {Colors.BOLD}{len(injected_summary['assets'])}{Colors.RESET} 项文件 (含自动装配清单)")
 
     ctx.log("OK", "装配注入目录准备完毕")
