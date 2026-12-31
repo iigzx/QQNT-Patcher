@@ -99,6 +99,9 @@ public class ModuleManager {
         register(new com.tencent.qqnt.patch.modules.chat.ShowDownloadTimesModule());
         register(new com.tencent.qqnt.patch.modules.chat.TgStickerModule());
         register(new com.tencent.qqnt.patch.modules.chat.UnlockSwipeReplyModule());
+        register(new com.tencent.qqnt.patch.modules.chat.PokeNoCoolDownModule());
+        register(new com.tencent.qqnt.patch.modules.chat.ShowPreciseBanTimeModule());
+        register(new com.tencent.qqnt.patch.modules.chat.RemoveMediaLimitModule());
 
         // purify
         register(new com.tencent.qqnt.patch.modules.purify.AtAllNotifyBlockModule());
@@ -113,6 +116,8 @@ public class ModuleManager {
         register(new com.tencent.qqnt.patch.modules.purify.SimplifySettingMeModule());
         register(new com.tencent.qqnt.patch.modules.purify.TabletModeModule());
         register(new com.tencent.qqnt.patch.modules.purify.TroopTodoModule());
+        register(new com.tencent.qqnt.patch.modules.purify.HideGuildAdModule());
+        register(new com.tencent.qqnt.patch.modules.purify.DisableX5Module());
 
         // misc
         register(new com.tencent.qqnt.patch.modules.misc.AccountBackupModule());
@@ -121,6 +126,7 @@ public class ModuleManager {
         register(new com.tencent.qqnt.patch.modules.misc.PrivateStorageAccessModule());
         register(new com.tencent.qqnt.patch.modules.misc.SettingBackupModule());
         register(new com.tencent.qqnt.patch.modules.misc.UnlockLikeLimitModule());
+        register(new com.tencent.qqnt.patch.modules.misc.DisableHotPatchModule());
     }
 
     public static void initAll(Context context) {
