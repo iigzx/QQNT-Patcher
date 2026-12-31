@@ -126,7 +126,6 @@ public class ModuleManager {
         register(new com.tencent.qqnt.patch.modules.misc.PrivateStorageAccessModule());
         register(new com.tencent.qqnt.patch.modules.misc.SettingBackupModule());
         register(new com.tencent.qqnt.patch.modules.misc.UnlockLikeLimitModule());
-        register(new com.tencent.qqnt.patch.modules.misc.DisableHotPatchModule());
         register(new com.tencent.qqnt.patch.modules.misc.SignSpoofModule());
         register(new com.tencent.qqnt.patch.modules.misc.AvatarNoCropModule());
         register(new com.tencent.qqnt.patch.modules.misc.ProfileCoverNoCropModule());

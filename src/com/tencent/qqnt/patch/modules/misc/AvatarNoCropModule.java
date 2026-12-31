@@ -24,7 +24,7 @@ public class AvatarNoCropModule implements IPatchModule {
 
     @Override
     public String getCategory() {
-        return CATEGORY_CHAT;
+        return CATEGORY_MISC;
     }
 
     @Override
