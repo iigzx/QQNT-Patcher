@@ -127,6 +127,7 @@ public class ModuleManager {
         register(new com.tencent.qqnt.patch.modules.misc.SettingBackupModule());
         register(new com.tencent.qqnt.patch.modules.misc.UnlockLikeLimitModule());
         register(new com.tencent.qqnt.patch.modules.misc.DisableHotPatchModule());
+        register(new com.tencent.qqnt.patch.modules.misc.SignSpoofModule());
     }
 
     public static void initAll(Context context) {
