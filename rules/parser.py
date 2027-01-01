@@ -379,6 +379,27 @@ def dex_has_class(dex_data_dict, cls):
     return False
 
 
+def dex_has_method(dex_data_dict, cls, method_desc):
+    """在所有 dex 里找类 cls 的方法（method_desc = "name(proto)ret"，如 "d(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;"）。
+
+    与 dex_has_class 不同：这里要解析 dex 的方法表，比 bytes 包含慢，只在按名字定位后才用。
+    返回 True / False。
+    """
+    for _, dex_bytes in dex_data_dict.items():
+        if cls.encode() not in dex_bytes:
+            continue
+        p = FastDexParser(dex_bytes)
+        if not p.valid:
+            continue
+        ci = p.find_class_index(cls)
+        if ci == -1:
+            continue
+        for m in p.get_class_methods(ci):
+            if f"{m[0]}{m[1]}" == method_desc:
+                return True
+    return False
+
+
 def parse_semver(ver_str):
     """解析语义化版本号 (major, minor, patch)，失败返回 None。"""
     if not ver_str:

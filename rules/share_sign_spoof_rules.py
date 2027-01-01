@@ -10,7 +10,7 @@
    （同名方法在 9.2.50 被混淆成 h.g，TCQT 里的类名是 OpenSdkVirtualUtil）
 """
 
-from .parser import FastDexParser
+from .parser import dex_has_method
 
 RULE_ID = "share_sign_spoof"
 RULE_NAME = "绕过签名验证"
@@ -25,26 +25,10 @@ AUTH_CLS = "Lcom/tencent/open/virtual/h;"
 AUTH_METHOD = "g(Ljava/lang/String;)[Ljava/lang/String;"
 
 
-def _has_method(dex_data_dict, cls, method):
-    for _, dex_bytes in dex_data_dict.items():
-        if cls.encode() not in dex_bytes:
-            continue
-        p = FastDexParser(dex_bytes)
-        if not p.valid:
-            continue
-        ci = p.find_class_index(cls)
-        if ci == -1:
-            continue
-        for m in p.get_class_methods(ci):
-            if f"{m[0]}{m[1]}" == method:
-                return True
-    return False
-
-
 def build_share_sign_spoof_rules(dex_data_dict):
     rules = []
 
-    if _has_method(dex_data_dict, SHARE_CLS, SHARE_METHOD):
+    if dex_has_method(dex_data_dict, SHARE_CLS, SHARE_METHOD):
         rules.append({
             "name": f"绕过签名验证 - 分享校验 ({SHARE_CLS}->d)",
             "target_class": SHARE_CLS,
@@ -59,7 +43,7 @@ def build_share_sign_spoof_rules(dex_data_dict):
 """,
         })
 
-    if _has_method(dex_data_dict, AUTH_CLS, AUTH_METHOD):
+    if dex_has_method(dex_data_dict, AUTH_CLS, AUTH_METHOD):
         rules.append({
             "name": f"绕过签名验证 - 授权登录签名 ({AUTH_CLS}->g)",
             "target_class": AUTH_CLS,
