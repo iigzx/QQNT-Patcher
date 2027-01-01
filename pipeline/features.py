@@ -56,10 +56,6 @@ BUILTIN_FEATURES = {
         "desc": "允许三方APP访问私有存储 (DocumentsProvider)",
         "aliases": ["priv_storage", "privstorage", "storage", "私有存储", "文档提供器", "文件提供器"],
     },
-    "avatar_overlay_bake": {
-        "desc": "头像覆盖层·上传烘焙（换头像时把覆盖层合成进上传图）",
-        "aliases": ["avatar_overlay_bake", "avatar_bake", "头像烘焙", "覆盖层上传", "上传烘焙"],
-    },
 }
 
 # 模块间前置依赖关系

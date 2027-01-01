@@ -15,9 +15,6 @@ zzz/avatar_overlay.png 用 Canvas.drawBitmap 叠一层（此时 p1 还是 Canvas
 只用 p0/p1 两个参数寄存器，不占任何 v 寄存器 ⇒ 不动 .registers。
 
 开关：avatar_overlay（默认关）；图不存在时 helper 直接 return。
-v17 追加：avatar_overlay_bake —— 在 IKernelBdhUploadService$CppProxy.uploadFile（classes11）之前
-把 zzz/avatar_overlay.png 合成进待上传的 photo/*portrait*.jpg（方图裁切 + 铺满），
-再交给 native 上传 ⇒ 「底图+覆盖层」作为一张图上传，所有人可见。
 """
 
 RULE_ID = "avatar_overlay"
@@ -47,11 +44,6 @@ def _has(dex_data_dict, cls):
     return False
 
 
-_BDH_CLS = "Lcom/tencent/qqnt/kernel/nativeinterface/IKernelBdhUploadService$CppProxy;"
-_BDH_SIG = ("uploadFile(Lcom/tencent/qqnt/kernel/nativeinterface/BdhUploadReq;"
-            "Lcom/tencent/qqnt/kernel/nativeinterface/IKernelBdhUploadCompleteCallback;)J")
-
-
 def build_avatar_overlay_rules(dex_data_dict):
     rules = []
     for cls, super_cls, tag in _TARGETS:
@@ -73,22 +65,6 @@ def build_avatar_overlay_rules(dex_data_dict):
                 "    invoke-static {p0, p1}, " + HELPER
                 + "->onDispatchDraw(Ljava/lang/Object;Ljava/lang/Object;)V\n"
             ),
-        })
-    # ---- v17：换头像时把覆盖层烘焙进待上传的头像图（BDH uploadFile 之前）----
-    if _has(dex_data_dict, _BDH_CLS):
-        rules.append({
-            "name": "头像覆盖层 - BDH uploadFile 前烘焙（合成后上传）",
-            "target_class": _BDH_CLS,
-            "target_method": _BDH_SIG,
-            "type": "INSERT_BEFORE",
-            "smali": """
-    const-string v0, "avatar_overlay_bake"
-    invoke-static {v0}, Lcom/tencent/qqnt/patch/PatchBridge;->isEnabled(Ljava/lang/String;)Z
-    move-result v0
-    if-eqz v0, :cond_avatar_overlay_bake
-    invoke-static {p1}, Lcom/tencent/qqnt/patch/modules/misc/AvatarOverlayHelper;->onBdhUpload(Ljava/lang/Object;)V
-    :cond_avatar_overlay_bake
-""",
         })
     return rules
 
