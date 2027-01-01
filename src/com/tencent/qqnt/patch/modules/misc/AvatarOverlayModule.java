@@ -27,7 +27,7 @@ public class AvatarOverlayModule implements IPatchModule {
 
     @Override
     public String getSubName() {
-        return "把 zzz/avatar_overlay.png 叠在头像上层（仅本机可见）";
+        return "把 zzz/avatar_overlay.png 叠在头像上层（仅本机可见；上传烘焙见 avatar_overlay_bake）";
     }
 
     @Override
