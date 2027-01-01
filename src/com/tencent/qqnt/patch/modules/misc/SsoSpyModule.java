@@ -3,8 +3,9 @@ package com.tencent.qqnt.patch.modules.misc;
 import com.tencent.qqnt.patch.IPatchModule;
 
 /**
- * SSO 抓包（调试开关）：把 QQ 通过 MSF 发出的 OIDB/OidbSvc 请求（cmd + hex payload）写到 zzz/sso.log。
- * 用来抓 HTTP 抓不到的请求（QQ 头像接口 OidbSvc.0xdfa_0 等）。默认关。
+ * 抓包（调试开关）：把 QQ 发出的请求写到 zzz/sso.log。
+ * v13：ToServiceMsg（MSF SSO）；v15 追加 native kernel 的 BDH uploadFile、IKernelProfileService.setHeader / updateProfileData
+ * （头像上传 / 设头像走 BDH+httpconn，不经过 ToServiceMsg，实测抓不到）。默认关。
  */
 public class SsoSpyModule implements IPatchModule {
 
@@ -27,7 +28,7 @@ public class SsoSpyModule implements IPatchModule {
 
     @Override
     public String getSubName() {
-        return "记录 QQ 发出的 OIDB 请求到 zzz/sso.log（调试）";
+        return "记录 SSO / BDH / ProfileService 请求到 zzz/sso.log（调试）";
     }
 
     @Override

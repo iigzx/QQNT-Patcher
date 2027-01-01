@@ -75,6 +75,71 @@ public final class SsoSpyHelper {
         }
     }
 
+    /**
+     * BDH 上传（v15）：头像上传走 native kernel 的 BDH 通道（不是 ToServiceMsg/MSF SSO），
+     * 这里挂在 IKernelBdhUploadService$CppProxy.uploadFile(BdhUploadReq, cb) 上，
+     * 反射读 BdhUploadReq 的 commandId / filePath / uuid / bizInfo / extInfo / upKey。
+     */
+    public static void onBdhUpload(Object req) {
+        try {
+            if (req == null) return;
+            StringBuilder sb = new StringBuilder();
+            sb.append(FMT.format(new Date())).append(" BDH uploadFile");
+            sb.append(" cmd=").append(String.valueOf(call(req, "getCommandId")));
+            sb.append(" file=").append(String.valueOf(call(req, "getFilePath")));
+            sb.append(" uuid=").append(String.valueOf(call(req, "getUuid")));
+            sb.append(" prio=").append(String.valueOf(call(req, "getPriority")));
+            sb.append(" to=").append(String.valueOf(call(req, "getUploadTimeout")));
+            sb.append(" upKey=").append(hex((byte[]) call(req, "getUpKey"), 128));
+            sb.append(" biz=").append(hex((byte[]) call(req, "getBizInfo"), 512));
+            sb.append(" ext=").append(hex((byte[]) call(req, "getExtInfo"), 256));
+            writeLine(sb.toString());
+        } catch (Throwable t) {
+            PLog.d(TAG, "onBdhUpload: " + t);
+        }
+    }
+
+    /** IKernelProfileService$CppProxy.setHeader(String path, cb)：设置头像入口 */
+    public static void onSetHeader(Object path) {
+        try {
+            writeLine(FMT.format(new Date()) + " PROF setHeader path=" + String.valueOf(path));
+        } catch (Throwable t) {
+            PLog.d(TAG, "onSetHeader: " + t);
+        }
+    }
+
+    /** IKernelProfileService$CppProxy.updateProfileData(String callFrom, byte[] pb, cb) */
+    public static void onUpdateProfileData(Object callFrom, Object pb) {
+        try {
+            writeLine(FMT.format(new Date()) + " PROF updateProfileData from=" + String.valueOf(callFrom)
+                    + " len=" + (pb instanceof byte[] ? ((byte[]) pb).length : -1)
+                    + " hex=" + hex(pb instanceof byte[] ? (byte[]) pb : null, 512));
+        } catch (Throwable t) {
+            PLog.d(TAG, "onUpdateProfileData: " + t);
+        }
+    }
+
+    private static Object call(Object o, String name) {
+        try {
+            return o.getClass().getMethod(name).invoke(o);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static String hex(byte[] b, int max) {
+        if (b == null) return "null";
+        StringBuilder sb = new StringBuilder();
+        int n = Math.min(b.length, max);
+        for (int i = 0; i < n; i++) {
+            int v = b[i] & 0xFF;
+            if (v < 0x10) sb.append('0');
+            sb.append(Integer.toHexString(v));
+        }
+        if (b.length > n) sb.append("...(truncated)");
+        return sb.toString();
+    }
+
     private static boolean want(String cmd) {
         if (cmd == null || cmd.isEmpty()) return false;
         if (FILTER == null) return true;
