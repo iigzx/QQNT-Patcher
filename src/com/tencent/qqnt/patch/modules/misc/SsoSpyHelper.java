@@ -25,14 +25,13 @@ public final class SsoSpyHelper {
 
     private static final String TAG = "SsoSpy";
     private static final String LOG_FILE = "sso.log";
-    /** 只记这些前缀（null/空 = 全记） */
-    private static final String[] FILTER = {
-            "OidbSvc.0xdfa", "OidbSvc.0x8de", "OidbSvc.0x5f1", "OidbSvc.0x5f2", "OidbSvc.0x4c8",
-            "OidbSvc.0xd55", "OidbSvc.0xd69", "OidbSvc.0xc26", "OidbSvc.0x6d6", "OidbSvc.0x7a8",
-            "httpconn", "SSO", "trpc", "OidbSvc"
-    };
+    /**
+     * 前缀过滤。null = 全记（v14：头像上传走 PicUp.DataUp / LongConn.OffPicUp / ImgStore.* 这类 cmd，
+     * 之前的白名单把它们滤掉了 —— 现在留空全录，靠文件大小上限兜底）。
+     */
+    private static final String[] FILTER = null;
     /** 每条 payload 最多写多少字节（十六进制） */
-    private static final int MAX_BYTES = 2048;
+    private static final int MAX_BYTES = 512;
 
     private static final SimpleDateFormat FMT = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
 
@@ -78,13 +77,14 @@ public final class SsoSpyHelper {
 
     private static boolean want(String cmd) {
         if (cmd == null || cmd.isEmpty()) return false;
+        if (FILTER == null) return true;
         for (String k : FILTER) {
             if (cmd.contains(k)) return true;
         }
         return false;
     }
 
-    private static final long MAX_LOG_BYTES = 8L * 1024 * 1024;
+    private static final long MAX_LOG_BYTES = 40L * 1024 * 1024;
 
     private static synchronized void writeLine(String line) {
         FileOutputStream fos = null;
