@@ -18,6 +18,7 @@ HARNESS_DIR = os.path.join(TESTS_DIR, "harness")
 
 TEST_SUITES = [
     "com.tencent.qqnt.patch.modules.chat.ModifyPicSummaryTest",
+    "com.tencent.qqnt.patch.modules.misc.SignSpoofTest",
 ]
 
 def collect_java_files(base_dir, skip_prefix=None):
