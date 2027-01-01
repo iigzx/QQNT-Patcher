@@ -12,12 +12,15 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * SSO 抓包（调试用）：把 QQ 发出的 ToServiceMsg 的 cmd + payload 十六进制落盘到 zzz/sso.log。
+ * SSO 抓包（诊断用）：把 QQ 发出的请求（cmd + payload 十六进制）落盘到 zzz/sso.log。
  *
  * 挂钩点（rule INSERT_BEFORE，全部 try/catch 不抛）：
- *   com.tencent.qphone.base.remote.ToServiceMsg.setServiceCmd(String)  —— 记 cmd
- *   com.tencent.qphone.base.remote.ToServiceMsg.putWupBuffer(byte[])   —— 记 payload（此时 this 上已有 cmd）
- * 用途：QQ 的 OIDB（如 OidbSvc.0xdfa_0 设个性头像）走 MSF 长链，HTTP 抓包看不到，这里能看到真实参数。
+ *   ToServiceMsg.setServiceCmd(String)                 —— 记 cmd
+ *   ToServiceMsg.putWupBuffer(byte[])                  —— 记 payload（此时 this 上已有 cmd）
+ *   IKernelBdhUploadService$CppProxy.uploadFile(req)   —— BDH 上传（头像走这条）
+ *   IKernelProfileService$CppProxy.setHeader(path)     —— 设头像
+ *   IKernelProfileService$CppProxy.updateProfileData() —— 改资料
+ * 用途：QQ 的 OIDB 走 MSF 长链、头像上传走 native BDH，HTTP 抓包（ProxyPin）都看不到，这里能拿到真实参数。
  *
  * 只写文本、不动逻辑；由开关 sso_spy 控制（默认关）。
  */
@@ -26,8 +29,8 @@ public final class SsoSpyHelper {
     private static final String TAG = "SsoSpy";
     private static final String LOG_FILE = "sso.log";
     /**
-     * 前缀过滤。null = 全记（v14：头像上传走 PicUp.DataUp / LongConn.OffPicUp / ImgStore.* 这类 cmd，
-     * 之前的白名单把它们滤掉了 —— 现在留空全录，靠文件大小上限兜底）。
+     * 命令白名单：null = 全记（不留过滤）。头像上传/设头像的 cmd 名不在任何固定前缀里
+     * （PicUp.DataUp / LongConn.OffPicUp / ImgStore.* / OidbSvc.* 都有），留空全录靠 MAX_LOG_BYTES 兜底。
      */
     private static final String[] FILTER = null;
     /** 每条 payload 最多写多少字节（十六进制） */
@@ -76,8 +79,8 @@ public final class SsoSpyHelper {
     }
 
     /**
-     * BDH 上传（v15）：头像上传走 native kernel 的 BDH 通道（不是 ToServiceMsg/MSF SSO），
-     * 这里挂在 IKernelBdhUploadService$CppProxy.uploadFile(BdhUploadReq, cb) 上，
+     * BDH 上传：头像上传走 native kernel 的 BDH 通道（不经过 ToServiceMsg/MSF SSO），
+     * 挂在 IKernelBdhUploadService$CppProxy.uploadFile(BdhUploadReq, cb) 上，
      * 反射读 BdhUploadReq 的 commandId / filePath / uuid / bizInfo / extInfo / upKey。
      */
     public static void onBdhUpload(Object req) {
@@ -149,7 +152,8 @@ public final class SsoSpyHelper {
         return false;
     }
 
-    private static final long MAX_LOG_BYTES = 40L * 1024 * 1024;
+    /** 日志文件上限：超过就停止写入（不再追加，也不清空），防止长期开着把存储写满。 */
+    private static final long MAX_LOG_BYTES = 16L * 1024 * 1024;
 
     private static synchronized void writeLine(String line) {
         FileOutputStream fos = null;
