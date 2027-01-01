@@ -367,6 +367,18 @@ class FastDexParser:
         return f"{info[0]}{info[1]}" if info else None
 
 
+def dex_has_class(dex_data_dict, cls):
+    """在所有 dex 字节流里粗查类描述符字面量（只做快速否定，不解析 dex 结构）。
+
+    cls 形如 "Lcom/tencent/xxx/YYY;"。多个规则插件原先各自拷了一份同名实现，统一到这里。
+    """
+    b = cls.encode()
+    for _, dex_bytes in dex_data_dict.items():
+        if b in dex_bytes:
+            return True
+    return False
+
+
 def parse_semver(ver_str):
     """解析语义化版本号 (major, minor, patch)，失败返回 None。"""
     if not ver_str:

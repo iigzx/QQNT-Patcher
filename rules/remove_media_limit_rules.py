@@ -7,6 +7,8 @@
 4. common.config.service.QzoneConfig.getConfig(String,String,int)I → PublishMood/MoodPhotoMaxNum=114514
 """
 
+from .parser import dex_has_class
+
 RULE_ID = "remove_media_limit"
 RULE_NAME = "移除媒体选择数量限制"
 RULE_DESC = "移除聊天相册 20 张 / 空间相册 50 张的选择上限"
@@ -14,19 +16,11 @@ RULE_ALIASES = ["remove_media_limit", "media_limit", "相册上限", "媒体数�
 RULE_ENABLED = True
 
 
-def _has(dex_data_dict, cls):
-    b = cls.encode()
-    for _, dex_bytes in dex_data_dict.items():
-        if b in dex_bytes:
-            return True
-    return False
-
-
 def build_remove_media_limit_rules(dex_data_dict):
     rules = []
 
     cls = "Lcom/tencent/qqnt/qbasealbum/select/viewmodel/SelectedMediaViewModel;"
-    if _has(dex_data_dict, cls):
+    if dex_has_class(dex_data_dict, cls):
         rules.append({
             "name": f"移除媒体选择限制 - 相册可选判断 ({cls}->I1)",
             "target_class": cls,
@@ -44,7 +38,7 @@ def build_remove_media_limit_rules(dex_data_dict):
         })
 
     cls = "Lcom/tencent/mobileqq/wink/picker/core/viewmodel/WinkSelectedMediaViewModel;"
-    if _has(dex_data_dict, cls):
+    if dex_has_class(dex_data_dict, cls):
         rules.append({
             "name": f"移除媒体选择限制 - 空间相册可选判断 ({cls}->L1)",
             "target_class": cls,
@@ -62,7 +56,7 @@ def build_remove_media_limit_rules(dex_data_dict):
         })
 
     cls = "Lcom/tencent/mobileqq/wink/picker/qzone/viewmodel/QZoneSelectedMediaViewModel;"
-    if _has(dex_data_dict, cls):
+    if dex_has_class(dex_data_dict, cls):
         rules.append({
             "name": f"移除媒体选择限制 - 空间已选数量 ({cls}->getCurSelectedSize)",
             "target_class": cls,
@@ -80,7 +74,7 @@ def build_remove_media_limit_rules(dex_data_dict):
         })
 
     cls = "Lcommon/config/service/QzoneConfig;"
-    if _has(dex_data_dict, cls):
+    if dex_has_class(dex_data_dict, cls):
         rules.append({
             "name": f"移除媒体选择限制 - 空间上传配置上界 ({cls}->getConfig)",
             "target_class": cls,

@@ -7,6 +7,8 @@
   未命中 / 失败返回 false → 原生裁剪界面照常弹出。
 """
 
+from .parser import dex_has_class
+
 RULE_ID = "profile_cover_no_crop"
 RULE_NAME = "资料卡封面上传原图不裁剪"
 RULE_DESC = "设置资料卡自定义封面时跳过裁剪流程，直接上传原图"
@@ -17,17 +19,9 @@ PHOTO_CROP_CLS = "Lcom/tencent/mobileqq/activity/photo/PhotoCropActivity;"
 DO_ON_CREATE = "doOnCreate(Landroid/os/Bundle;)Z"
 
 
-def _has(dex_data_dict, cls):
-    b = cls.encode()
-    for _, dex_bytes in dex_data_dict.items():
-        if b in dex_bytes:
-            return True
-    return False
-
-
 def build_profile_cover_no_crop_rules(dex_data_dict):
     rules = []
-    if not _has(dex_data_dict, PHOTO_CROP_CLS):
+    if not dex_has_class(dex_data_dict, PHOTO_CROP_CLS):
         return rules
 
     rules.append({

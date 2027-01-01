@@ -9,6 +9,8 @@ QQ 的头像/挂件接口（OidbSvc.0xdfa_0 等）走 MSF 长链，HTTP 抓包�
 v15 补：头像 / 头像设置不走 ToServiceMsg ⇒ 再加 BDH uploadFile、IKernelProfileService.setHeader / updateProfileData 三个挂钩点。
 """
 
+from .parser import dex_has_class
+
 RULE_ID = "sso_spy"
 RULE_NAME = "SSO 抓包（调试）"
 RULE_DESC = "记录 QQ 发出的 OIDB/SSO 请求到 zzz/sso.log（调试）"
@@ -19,17 +21,9 @@ MSG_CLS = "Lcom/tencent/qphone/base/remote/ToServiceMsg;"
 HELPER = "Lcom/tencent/qqnt/patch/modules/misc/SsoSpyHelper;"
 
 
-def _has_class(dex_data_dict, cls):
-    b = cls.encode()
-    for _, dex_bytes in dex_data_dict.items():
-        if b in dex_bytes:
-            return True
-    return False
-
-
 def build_sso_spy_rules(dex_data_dict):
     rules = []
-    if not _has_class(dex_data_dict, MSG_CLS):
+    if not dex_has_class(dex_data_dict, MSG_CLS):
         return rules
 
     rules.append({
@@ -64,7 +58,7 @@ def build_sso_spy_rules(dex_data_dict):
 
     # ---- v15：头像上传走 native kernel BDH（不走 ToServiceMsg），补三个挂钩点 ----
     bdh = "Lcom/tencent/qqnt/kernel/nativeinterface/IKernelBdhUploadService$CppProxy;"
-    if _has_class(dex_data_dict, bdh):
+    if dex_has_class(dex_data_dict, bdh):
         rules.append({
             "name": f"SSO 抓包 - BDH uploadFile ({bdh})",
             "target_class": bdh,
@@ -81,7 +75,7 @@ def build_sso_spy_rules(dex_data_dict):
         })
 
     prof = "Lcom/tencent/qqnt/kernel/nativeinterface/IKernelProfileService$CppProxy;"
-    if _has_class(dex_data_dict, prof):
+    if dex_has_class(dex_data_dict, prof):
         rules.append({
             "name": f"SSO 抓包 - setHeader ({prof})",
             "target_class": prof,
