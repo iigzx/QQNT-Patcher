@@ -18,8 +18,8 @@
 from .parser import dex_has_class, dex_has_method
 
 RULE_ID = "avatar_no_crop"
-RULE_NAME = "头像上传原图（不裁剪不压缩）"
-RULE_DESC = "换头像时跳过裁剪界面，且不经客户端 JPEG 重编码，直接上传所选原图"
+RULE_NAME = "头像上传原图"
+RULE_DESC = "换头像时跳过裁剪界面与客户端 JPEG 重编码，直接上传所选原图"
 RULE_ALIASES = ["avatar_no_crop", "avatar_nocrop", "头像原图", "头像不裁剪", "头像上传原图"]
 RULE_ENABLED = True
 
@@ -69,7 +69,7 @@ def build_avatar_no_crop_rules(dex_data_dict):
     move-result v0
     if-eqz v0, :cond_raw_upload_pass
     :cond_raw_upload_try
-    invoke-static {p0, p1, p4}, Lcom/tencent/qqnt/patch/modules/misc/RawUploadHelper;->tryKeepOriginal(Ljava/lang/String;Landroid/graphics/Bitmap;Lcom/tencent/mobileqq/pic/CompressInfo;)Z
+    invoke-static {p0, p1, p4}, Lcom/tencent/qqnt/patch/modules/misc/RawUploadHelper;->tryKeepOriginal(Ljava/lang/String;Landroid/graphics/Bitmap;Ljava/lang/Object;)Z
     move-result v0
     if-eqz v0, :cond_raw_upload_pass
     const/4 v0, 0x1

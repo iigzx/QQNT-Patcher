@@ -37,7 +37,7 @@ QQNT-Patcher 会在本地把官方 QQ 安装包拆开，通过直接修改 DEX �
 - **移除媒体选择数量限制**：移除聊天相册 20 张 / 空间相册 50 张的选择上限，选图数量限制判断恒放行。（移植自 TCQT `RemoveMediaLimit`）
 - **隐藏频道广告**：隐藏频道里的信息流广告（`GdtAd.isValid()` 恒 false）。（移植自 TCQT `HideGuildAD`）
 - **禁用 X5 内核**：强制 QQ 内置浏览器使用系统 WebView，不再加载 X5 内核。（移植自 TCQT `DisableX5`）
-- **头像上传原图（不裁剪不压缩）**：换头像时跳过裁剪界面，且把客户端 JPEG 重编码那一步换成原图原样拷贝（`compress.f.f` 挂 `RawUploadHelper.tryKeepOriginal`，只在头像上传调用栈生效），失败自动回落原生裁剪/原生压缩。带 EXIF 旋转的原图仍走原生压缩。
+- **头像上传原图**：换头像时跳过裁剪界面，且把客户端 JPEG 重编码那一步换成原图原样拷贝（`compress.f.f` 挂 `RawUploadHelper.tryKeepOriginal`，只在头像上传调用栈生效），失败自动回落原生裁剪/原生压缩。带 EXIF 旋转的原图仍走原生压缩。
 - **资料卡封面上传原图不裁剪**：设置资料卡自定义封面时同样跳过裁剪，直接上传原图。
 - **绕过签名验证**：从其它 App 分享 / 授权登录时，用内置或自定义的「包名 → 原厂签名 MD5」映射顶替真实签名上报（内置 7 个常见 App，可在设置里自定义，移植自 TCQT `SignSpoof`）。
 - **允许三方 APP 访问私有存储**：在「高级」分类里打开后，可通过系统存储访问框架（SAF）让 MT 管理器等文件管理器读写 QQ 私有目录（`ZzzDocumentsProvider`，manifest 里默认不启用，只为开关服务）。

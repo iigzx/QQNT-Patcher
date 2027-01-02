@@ -20,7 +20,7 @@ public class AvatarNoCropModule implements IPatchModule {
 
     @Override
     public String getName() {
-        return "头像上传原图（不裁剪不压缩）";
+        return "头像上传原图";
     }
 
     @Override
@@ -30,7 +30,7 @@ public class AvatarNoCropModule implements IPatchModule {
 
     @Override
     public String getSubName() {
-        return "换头像时跳过裁剪界面，并不经客户端 JPEG 重编码，直接上传所选原图";
+        return "换头像时跳过裁剪界面与客户端 JPEG 重编码，直接上传所选原图";
     }
 
     @Override
