@@ -21,6 +21,7 @@ TEST_SUITES = [
     "com.tencent.qqnt.patch.modules.misc.SignSpoofTest",
     "com.tencent.qqnt.patch.modules.misc.SetHeaderUploadTest",
     "com.tencent.qqnt.patch.modules.chat.DetailedMessageCountTest",
+    "com.tencent.qqnt.patch.modules.chat.QuickReplyPaiYiPaiTest",
 ]
 
 def collect_java_files(base_dir, skip_prefix=None):

@@ -299,18 +299,21 @@ public class QuickReplyPaiYiPaiModule implements IPatchModule {
                 return;
             }
 
-            Method sendMethod = resolveThreeArgSendMethod(handler.getClass());
+            Method sendMethod = resolveSendMethod(handler.getClass());
             if (sendMethod == null) {
-                PLog.e(TAG, "未找到 PaiYiPaiHandler 3参发送方法");
+                PLog.e(TAG, "未找到 PaiYiPaiHandler 发送方法 (int,String,String) / (String,String,int)");
                 ToastHelper.showError(safeContext(context), "回拍失败");
                 return;
             }
 
+            Object[] sendArgs = buildSendArgs(
+                    sendMethod.getParameterTypes(), target.toUin, target.friendUin, target.chatType);
             sBypassCooldown.set(Boolean.TRUE);
             try {
-                sendMethod.invoke(handler, target.toUin, target.friendUin, target.chatType);
+                sendMethod.invoke(handler, sendArgs);
                 PLog.d(TAG, "已发起无冷却回拍: toUin=" + target.toUin
-                        + ", friendUin=" + target.friendUin + ", chatType=" + target.chatType);
+                        + ", friendUin=" + target.friendUin + ", chatType=" + target.chatType
+                        + ", via=" + sendMethod.getName());
             } finally {
                 sBypassCooldown.remove();
             }
@@ -320,22 +323,41 @@ public class QuickReplyPaiYiPaiModule implements IPatchModule {
         }
     }
 
-    private static Method resolveThreeArgSendMethod(Class<?> handlerCls) {
+    /**
+     * 找 PaiYiPaiHandler 的三参发送方法。9.2.50 是 D2(int chatType, String toUin, String friendUin)
+     * （双击头像路径 F2 -> D2 -> C2）；部分版本是 (String toUin, String friendUin, int chatType)。两种都认。
+     */
+    private static Method resolveSendMethod(Class<?> handlerCls) {
         Method cached = sSendPaiMethod;
         if (cached != null && cached.getDeclaringClass().isAssignableFrom(handlerCls)) {
             return cached;
         }
+        Method chatTypeFirst = null;
+        Method chatTypeLast = null;
         for (Method m : handlerCls.getMethods()) {
             if (Modifier.isStatic(m.getModifiers())) continue;
             if (m.getReturnType() != void.class) continue;
             Class<?>[] p = m.getParameterTypes();
-            if (p.length == 3 && p[0] == String.class && p[1] == String.class && p[2] == int.class) {
-                m.setAccessible(true);
-                sSendPaiMethod = m;
-                return m;
+            if (p.length != 3) continue;
+            if (p[0] == int.class && p[1] == String.class && p[2] == String.class) {
+                if (chatTypeFirst == null) chatTypeFirst = m;
+            } else if (p[0] == String.class && p[1] == String.class && p[2] == int.class) {
+                if (chatTypeLast == null) chatTypeLast = m;
             }
         }
-        return null;
+        Method chosen = (chatTypeFirst != null) ? chatTypeFirst : chatTypeLast;
+        if (chosen == null) return null;
+        chosen.setAccessible(true);
+        sSendPaiMethod = chosen;
+        return chosen;
+    }
+
+    /** 按目标方法的形参顺序排实参（纯函数，可单测）。 */
+    public static Object[] buildSendArgs(Class<?>[] paramTypes, String toUin, String friendUin, int chatType) {
+        if (paramTypes.length == 3 && paramTypes[0] == int.class) {
+            return new Object[]{chatType, toUin, friendUin};
+        }
+        return new Object[]{toUin, friendUin, chatType};
     }
 
     private static Object resolveAppRuntime() {
