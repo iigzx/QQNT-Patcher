@@ -3,9 +3,10 @@ package com.tencent.qqnt.patch.modules.misc;
 import com.tencent.qqnt.patch.IPatchModule;
 
 /**
- * 头像 setHeader 直传原图（实验，默认关）。
- * 打开后，换头像时（BDH uploadFile cmd=90）额外走一次 IKernelProfileService.setHeader(原图)，
- * 看能否用无损 PNG（带 alpha）覆盖客户端重编码出的 jpg。日志写 zzz/setheader.log。
+ * 头像原图直传（默认关）。
+ * 打开后，换头像时（BDH uploadFile cmd=90）额外走一次 IKernelProfileService.setHeader(zzz/set_header.png)，
+ * 用无损 PNG（可带 alpha）覆盖客户端重编码出的 jpg；日志写 zzz/setheader.log。
+ * 实测：1080x1080 PNG 493KB 通过（onResult 0），5846x5846 5.49MB 报 1004022。
  */
 public class SetHeaderUploadModule implements IPatchModule {
 
@@ -18,7 +19,7 @@ public class SetHeaderUploadModule implements IPatchModule {
 
     @Override
     public String getName() {
-        return "头像 setHeader 直传原图（实验）";
+        return "头像原图直传（setHeader）";
     }
 
     @Override
@@ -28,7 +29,7 @@ public class SetHeaderUploadModule implements IPatchModule {
 
     @Override
     public String getSubName() {
-        return "换头像时额外调 setHeader(zzz/set_header_src.png) 传无损原图，日志 zzz/setheader.log";
+        return "换头像时用 zzz/set_header.png 无损原图直传（带 alpha），日志 zzz/setheader.log";
     }
 
     @Override

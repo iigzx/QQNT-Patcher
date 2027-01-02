@@ -14,22 +14,21 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * 实验：把原图（无损 PNG）通过 IKernelProfileService.setHeader(路径) 直接传，绕开 BDH 上传的 jpg 重编码。
+ * 头像原图直传：把原图（无损 PNG）通过 IKernelProfileService.setHeader(路径) 直接传，绕开 BDH 上传的 jpg 重编码。
  *
  * 调用链（全反射）：
  *   AppRuntime.getRuntimeService(IKernelService, "") → IKernelService.getWrapperSession()
  *     → IQQNTWrapperSession.getProfileService() → IKernelProfileService.setHeader(path, cb)
  *
  * 触发：BDH uploadFile(BdhUploadReq) 进水时，仅对 commandId == 90（头像）记录并尝试。
- * 源图：zzz/set_header_src.txt 第一行（绝对路径），否则 zzz/set_header_src.png。
+ * 源图：zzz/set_header.png（固定路径，1880/1080 方图都行；实测 1080x1080 PNG 493KB 通过，5846x5846 5.49MB 报 1004022）。
  * 结果写 zzz/setheader.log。
  */
 public final class SetHeaderUploadHelper {
 
     private static final String TAG = "SetHeaderUpload";
     private static final String LOG_FILE = "setheader.log";
-    private static final String SRC_TXT = "set_header_src.txt";
-    private static final String SRC_PNG = "set_header_src.png";
+    private static final String SRC_PNG = "set_header.png";
     private static final SimpleDateFormat FMT = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
 
     /** 同一次系统时间 3 秒内只试一次（避免 BDH 重试回路把 setHeader 连打） */
@@ -49,7 +48,7 @@ public final class SetHeaderUploadHelper {
             if (now - sLastTryAt < MIN_INTERVAL_MS) { log("距上次 setHeader 不足 3s，跳过"); return; }
             sLastTryAt = now;
             final String src = resolveSrcPath();
-            if (src == null) { log("找不到源图：zzz/" + SRC_TXT + " 或 zzz/" + SRC_PNG); return; }
+            if (src == null) { log("找不到源图：zzz/" + SRC_PNG); return; }
             File f = new File(src);
             if (!f.isFile() || f.length() <= 0L) { log("源图不存在: " + src); return; }
             log("源图 " + src + " size=" + f.length() + " dims=" + jpegDims(f));
@@ -65,14 +64,6 @@ public final class SetHeaderUploadHelper {
 
     private static String resolveSrcPath() {
         try {
-            File txt = StorageHelper.getZzzFile(null, SRC_TXT);
-            if (txt.isFile() && txt.length() > 0) {
-                byte[] b = readAll(txt);
-                String s = new String(b, StandardCharsets.UTF_8).trim();
-                int nl = s.indexOf('\n');
-                if (nl >= 0) s = s.substring(0, nl).trim();
-                if (!s.isEmpty()) return s;
-            }
             File png = StorageHelper.getZzzFile(null, SRC_PNG);
             if (png.isFile() && png.length() > 0) return png.getAbsolutePath();
         } catch (Throwable t) {
@@ -175,17 +166,6 @@ public final class SetHeaderUploadHelper {
         try { return Long.parseLong(String.valueOf(o)); } catch (Throwable ignored) { return -1L; }
     }
 
-    private static byte[] readAll(File f) throws Exception {
-        java.io.FileInputStream in = new java.io.FileInputStream(f);
-        try {
-            byte[] buf = new byte[(int) f.length()];
-            int off = 0, n;
-            while (off < buf.length && (n = in.read(buf, off, buf.length - off)) > 0) off += n;
-            return buf;
-        } finally {
-            try { in.close(); } catch (Throwable ignored) {}
-        }
-    }
 
     private static void log(String msg) {
         PLog.i(TAG, msg);
