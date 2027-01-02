@@ -8,6 +8,7 @@
              （绕开 BDH 的 jpg 重编码，保留 alpha；2027-01-02 实测 onResult 0 成功）
     · 3000 （群头像 / 群封面）→ kernel 没有群头像 setter（IKernelGroupService 无 set/upload 头像），
              改成把 BdhUploadReq.filePath 换成源图；用 bizInfo 里的 sub_cmd 区分（1=群头像，0=群封面）
+             群封面（sub_cmd=0）clip_info 为空时服务端不收 ⇒ 顺手按 1080:610 给固定图补一个居中裁剪框（bizInfo 重建）
     · 21   （资料卡封面 .profilecard/IMG*.jpg）→ 同法换 filePath
 
 开关：set_header_upload（默认关）。源图路径可在模块配置里改，留空用 zzz/ 下默认名：

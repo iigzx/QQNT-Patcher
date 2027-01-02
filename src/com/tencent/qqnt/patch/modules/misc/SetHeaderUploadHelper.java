@@ -6,6 +6,7 @@ import com.tencent.qqnt.patch.util.MiniProto;
 import com.tencent.qqnt.patch.util.PLog;
 import com.tencent.qqnt.patch.util.StorageHelper;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Method;
@@ -40,6 +41,10 @@ public final class SetHeaderUploadHelper {
     private static final String SRC_GROUP_COVER = "set_group_cover.png";
     private static final String SRC_PROFILE_COVER = "set_profile_cover.png";
     private static final SimpleDateFormat FMT = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
+
+    /** QQ 群封面默认裁剪框 1080x610（2027-01-02 17:27 实测成功请求里的 clip_info=0,235,1080,845 就是这个比例）。 */
+    private static final int COVER_W = 1080;
+    private static final int COVER_H = 610;
 
     /** 同一次系统时间 3 秒内只试一次（避免 BDH 重试回路把 setHeader 连打） */
     private static volatile long sLastTryAt = 0L;
@@ -101,10 +106,89 @@ public final class SetHeaderUploadHelper {
             if (sub == 1) { label = "群头像"; configured = ConfigManager.getSetHeaderGroupAvatarSrc(); defName = SRC_GROUP_AVATAR; }
             else if (sub == 0) { label = "群封面"; configured = ConfigManager.getSetHeaderGroupCoverSrc(); defName = SRC_GROUP_COVER; }
             else { log("BDH cmd=" + cmd + " sub_cmd=" + sub + " 无法区分群头像/群封面，跳过 file=" + file); return; }
-            swapUploadFile(req, cmd, label, file, configured, defName);
+            String src = swapUploadFile(req, cmd, label, file, configured, defName);
+            if (sub == 0 && src != null) patchCoverClipInReq(req, biz, src);
         } catch (Throwable t) {
             log("onTroopUpload 异常: " + t);
         }
+    }
+
+    /**
+     * 群封面（sub_cmd=0）必须带 clip_info：2027-01-02 19:51 实测两次 clip_info 为空的群封面都失败
+     * （biz=…1a0408001200…），17:27 成功那次带 clip_info=0,235,1080,845（1080x610）。
+     * 我们「跳过裁剪」的流程不会写 key_clip_info，clip_info 就是空的 ⇒ 这里按 1080:610 给固定图补一个居中裁剪框。
+     */
+    private static void patchCoverClipInReq(Object req, byte[] biz, String src) {
+        try {
+            int[] d = imageDims(new File(src));
+            int w = d == null ? 0 : d[0];
+            int h = d == null ? 0 : d[1];
+            byte[] patched = patchGroupCoverClip(biz, w, h);
+            if (patched == null) {
+                log("[群封面] biz 的 clip_info 无需补（已有或算不出尺寸 " + w + "x" + h + "），保持原 biz");
+                return;
+            }
+            int[] r = coverClipRect(w, h);
+            req.getClass().getField("bizInfo").set(req, patched);
+            log("[群封面] 补 clip_info=" + r[0] + "," + r[1] + "," + r[2] + "," + r[3]
+                    + " (" + w + "x" + h + " → 1080:610) biz=" + hex(patched));
+        } catch (Throwable t) {
+            log("[群封面] 补 clip_info 失败: " + t);
+        }
+    }
+
+    /** 群封面居中裁剪框 {left, top, right, bottom}：按 1080:610 取能塞进图里的最大居中矩形；尺寸无效返回 null。 */
+    public static int[] coverClipRect(int imgW, int imgH) {
+        if (imgW <= 0 || imgH <= 0) return null;
+        double ratio = (double) COVER_W / (double) COVER_H;
+        int cw;
+        int ch;
+        if (imgW >= (double) imgH * ratio) {
+            ch = imgH;
+            cw = (int) Math.round(imgH * ratio);
+            if (cw > imgW) cw = imgW;
+        } else {
+            cw = imgW;
+            ch = (int) Math.round(imgW / ratio);
+            if (ch > imgH) ch = imgH;
+        }
+        int left = (imgW - cw) / 2;
+        int top = (imgH - ch) / 2;
+        return new int[] { left, top, left + cw, top + ch };
+    }
+
+    /**
+     * 只处理「sub_cmd=0（群封面）+ clip_info 为空」的 biz：补上 1080:610 居中裁剪框，返回新的 bizInfo；
+     * 其它情况（不是群封面 / 已有 clip / 图尺寸拿不到）返回 null，调用方保持原 biz 不动。
+     */
+    public static byte[] patchGroupCoverClip(byte[] biz, int imgW, int imgH) {
+        if (biz == null) return null;
+        if (parseGroupSubCmd(biz) != 0) return null;
+        byte[] info = MiniProto.getBytes(biz, 3);
+        if (info == null) return null;
+        byte[] clip = MiniProto.getBytes(info, 2);
+        if (clip != null && clip.length > 0) return null;
+        int[] r = coverClipRect(imgW, imgH);
+        if (r == null) return null;
+        ByteArrayOutputStream c = new ByteArrayOutputStream();
+        writeVarintField(c, 1, r[0]);
+        writeVarintField(c, 2, r[1]);
+        writeVarintField(c, 3, r[2]);
+        writeVarintField(c, 4, r[3]);
+        byte[] newInfo = MiniProto.setBytes(info, 2, c.toByteArray());
+        return MiniProto.setBytes(biz, 3, newInfo);
+    }
+
+    private static void writeVarintField(ByteArrayOutputStream out, int field, int value) {
+        MiniProto.writeVarint(out, ((long) field << 3) | 0);
+        MiniProto.writeVarint(out, value);
+    }
+
+    private static String hex(byte[] b) {
+        if (b == null) return "null";
+        StringBuilder sb = new StringBuilder(b.length * 2);
+        for (byte x : b) sb.append(Character.forDigit((x >> 4) & 0xF, 16)).append(Character.forDigit(x & 0xF, 16));
+        return sb.toString();
     }
 
     /** 从 cmd=3000 的 bizInfo（GroupFace.UploadReq proto）里取 sub_cmd：field3.field1；1=群头像、0=群封面，取不到返回 -1。 */
@@ -128,24 +212,26 @@ public final class SetHeaderUploadHelper {
         }
     }
 
-    /** 把 BdhUploadReq.filePath（public 字段）改指向固定原图；找不到固定图就保持原上传。 */
-    private static void swapUploadFile(Object req, long cmd, String label, String origFile,
-                                       String configured, String defName) {
+    /** 把 BdhUploadReq.filePath（public 字段）改指向固定原图；找不到固定图就保持原上传。返回生效的固定图路径（否则 null）。 */
+    private static String swapUploadFile(Object req, long cmd, String label, String origFile,
+                                         String configured, String defName) {
         String src = resolveSrcFile(configured, defName);
         if (src == null) {
             log("[" + label + "] 固定图不存在（配置=\"" + (configured == null ? "" : configured)
                     + "\"，默认 zzz/" + defName + "），保持原上传: " + origFile);
-            return;
+            return null;
         }
-        if (origFile != null && origFile.equals(src)) { log("[" + label + "] 上传的就是固定图，跳过"); return; }
+        if (origFile != null && origFile.equals(src)) { log("[" + label + "] 上传的就是固定图，跳过"); return src; }
         try {
             java.lang.reflect.Field f = req.getClass().getField("filePath");
             f.set(req, src);
             File sf = new File(src);
             log("[" + label + "] BDH cmd=" + cmd + " 固定图替换上传文件: " + origFile + " -> " + src
                     + " (" + sf.length() + " B, " + jpegDims(sf) + ")");
+            return src;
         } catch (Throwable t) {
             log("[" + label + "] 改 filePath 失败: " + t);
+            return null;
         }
     }
 
@@ -219,8 +305,8 @@ public final class SetHeaderUploadHelper {
         return sb.toString();
     }
 
-    /** 读 PNG / JPEG 的宽高（读不到返回 "?"）。 */
-    private static String jpegDims(File f) {
+    /** 读 PNG / JPEG 的宽高 {w,h}；读不到返回 null。 */
+    private static int[] imageDims(File f) {
         try {
             byte[] h = new byte[32];
             java.io.FileInputStream in = new java.io.FileInputStream(f);
@@ -229,7 +315,7 @@ public final class SetHeaderUploadHelper {
             if (n >= 24 && (h[0] & 0xFF) == 0x89 && h[1] == 'P') {
                 int w = ((h[16] & 0xFF) << 24) | ((h[17] & 0xFF) << 16) | ((h[18] & 0xFF) << 8) | (h[19] & 0xFF);
                 int hh = ((h[20] & 0xFF) << 24) | ((h[21] & 0xFF) << 16) | ((h[22] & 0xFF) << 8) | (h[23] & 0xFF);
-                return w + "x" + hh;
+                return new int[] { w, hh };
             }
             if (n >= 4 && (h[0] & 0xFF) == 0xFF && (h[1] & 0xFF) == 0xD8) {
                 int i = 2;
@@ -240,13 +326,19 @@ public final class SetHeaderUploadHelper {
                     if (marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC) {
                         int hh = ((h[i + 5] & 0xFF) << 8) | (h[i + 6] & 0xFF);
                         int w = ((h[i + 7] & 0xFF) << 8) | (h[i + 8] & 0xFF);
-                        return w + "x" + hh;
+                        return new int[] { w, hh };
                     }
                     i += 2 + len;
                 }
             }
         } catch (Throwable ignored) {}
-        return "?";
+        return null;
+    }
+
+    /** 读 PNG / JPEG 的宽高（读不到返回 "?"）。 */
+    private static String jpegDims(File f) {
+        int[] d = imageDims(f);
+        return d == null ? "?" : d[0] + "x" + d[1];
     }
 
     private static Object call(Object o, String name) {
