@@ -48,12 +48,13 @@ def main():
                     problems.append("%s: 规则缺少字段 %s -> %r" % (pid, k, r.get("name")))
 
     for pid in ("avatar_no_crop", "profile_cover_no_crop", "remove_media_limit", "sso_spy",
-                "share_sign_spoof"):
+                "share_sign_spoof", "detailed_message_count"):
         if pid not in ids:
             problems.append("缺少规则插件: " + pid)
 
     # 空 dex：除了 share_sign_spoof 需要真 dex 解析外，其余都应 0 条
-    for pid in ("avatar_no_crop", "profile_cover_no_crop", "remove_media_limit", "sso_spy"):
+    for pid in ("avatar_no_crop", "profile_cover_no_crop", "remove_media_limit", "sso_spy",
+                "detailed_message_count"):
         check(pid, {}, 0, "空 dex")
 
     PHOTO = "Lcom/tencent/mobileqq/activity/photo/PhotoCropActivity;"
@@ -72,12 +73,23 @@ def main():
         5, "命中全部 5 个挂钩点")
     check("share_sign_spoof", {}, 0, "空 dex（需真 dex 才判定方法）")
 
+    check("detailed_message_count", _dex(
+        "Lcom/tencent/mobileqq/quibadge/QUIBadge;"),
+        1, "只命中 QUIBadge.updateNum")
+    check("detailed_message_count", _dex(
+        "Lcom/tencent/mobileqq/quibadge/QUIBadge;",
+        "Lcom/tencent/mobileqq/activity/framebusiness/controllerinject/FrameControllerInjectImpl;",
+        "Lcom/tencent/qqmini/sdk/core/utils/CustomWidgetUtil;",
+        "Lcom/tencent/mobileqq/activity/miniaio/c;",
+        "Lcom/tencent/mobileqq/activity/miniaio/d;"),
+        5, "命中全部 5 个挂钩点")
+
     if problems:
         print("[FAIL] rules_smoke:")
         for p in problems:
             print("  - " + p)
         return 1
-    print("[OK]   rules_smoke: 5 个规则插件的命中/不命中判定符合预期")
+    print("[OK]   rules_smoke: 6 个规则插件的命中/不命中判定符合预期")
     return 0
 
 

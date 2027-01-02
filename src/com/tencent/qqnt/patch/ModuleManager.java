@@ -101,6 +101,7 @@ public class ModuleManager {
         register(new com.tencent.qqnt.patch.modules.chat.UnlockSwipeReplyModule());
         register(new com.tencent.qqnt.patch.modules.chat.ShowPreciseBanTimeModule());
         register(new com.tencent.qqnt.patch.modules.chat.RemoveMediaLimitModule());
+        register(new com.tencent.qqnt.patch.modules.chat.DetailedMessageCountModule());
 
         // purify
         register(new com.tencent.qqnt.patch.modules.purify.AtAllNotifyBlockModule());

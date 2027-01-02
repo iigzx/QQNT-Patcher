@@ -35,6 +35,7 @@ QQNT-Patcher 会在本地把官方 QQ 安装包拆开，通过直接修改 DEX �
 - **戳一戳无冷却**：移除戳一戳的冷却时间限制，可连续拍。（移植自 TCQT `PokeNoCoolDown`）
 - **显示精准禁言时间**：禁言时输入框提示显示精确剩余时间（X天X时X分X秒），不再只有模糊文案。（移植自 TCQT `ShowPreciseBanTime`）
 - **移除媒体选择数量限制**：移除聊天相册 20 张 / 空间相册 50 张的选择上限，选图数量限制判断恒放行。（移植自 TCQT `RemoveMediaLimit`）
+- **详细消息数量**：未读数不再折叠成 `99+`，显示完整数量 —— 会话列表 / 群通知 / 群聊左上角返回（QUIBadge）、底部「消息」总未读、小程序菜单键、隐藏会话右上角与悬浮列表。（移植自 QAuxiliary `ShowMsgCount` / TCQT `detailed_message_count`）
 - **隐藏频道广告**：隐藏频道里的信息流广告（`GdtAd.isValid()` 恒 false）。（移植自 TCQT `HideGuildAD`）
 - **禁用 X5 内核**：强制 QQ 内置浏览器使用系统 WebView，不再加载 X5 内核。（移植自 TCQT `DisableX5`）
 - **头像上传原图**：换头像时跳过裁剪界面，且把客户端 JPEG 重编码那一步换成原图原样拷贝（`compress.f.f` 挂 `RawUploadHelper.tryKeepOriginal`，只在头像上传调用栈生效），失败自动回落原生裁剪/原生压缩。带 EXIF 旋转的原图仍走原生压缩。
