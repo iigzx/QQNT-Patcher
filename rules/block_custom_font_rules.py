@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """强制默认字体动态规则插件 (拦截他人个性化字体渲染与下载请求)"""
 
-from .parser import FastDexParser
+from .parser import FastDexParser, param_slots
 
 RULE_ID = "block_custom_font"
 RULE_NAME = "强制默认字体"
@@ -117,12 +117,18 @@ def _locate_font_info_manager(dex_data_dict):
     default_method = "n(IIZLjava/lang/String;JZ)Lcom/etrump/mixlayout/l;"
     marker = "FontAnimDrawable.FontInfoManager"
     marker_bytes = marker.encode("utf-8")
-    # 仅约束参数前缀和返回引用类型，不写死混淆返回类名 (如 Lcom/etrump/mixlayout/l;)
-    proto_prefix = "(IIZLjava/lang/String;JZ)L"
-
+    # 不写死签名：9.2.90 是 n(IIZLjava/lang/String;JZ)L…l;（String 在 p4），
+    # 9.2.50 是 n(Ljava/lang/String;IJZZI)Lcom/etrump/mixlayout/l;（String 在 p1）
+    # ⇒ 只按「1 个 String + 1 个 J + 若干 int/bool」的形参形状嗅探，pN 由 param_slots 算。
     def _find_method_by_proto_prefix(parser, cls_idx):
         for m_name, proto_desc, _, _, access_flags in parser.get_class_methods(cls_idx):
-            if (access_flags & 0x0008) == 0 and proto_desc.startswith(proto_prefix):
+            if (access_flags & 0x0008) != 0:
+                continue
+            close = proto_desc.find(")")
+            if close < 0 or not proto_desc[close + 1:].startswith("L"):
+                continue
+            shapes = [t for t, _ in param_slots(proto_desc)]
+            if shapes.count("Ljava/lang/String;") == 1 and shapes.count("J") == 1 and len(shapes) <= 7:
                 return f"{m_name}{proto_desc}"
         return None
 
@@ -137,7 +143,7 @@ def _locate_font_info_manager(dex_data_dict):
         if c_idx != -1:
             m = _find_method_by_proto_prefix(p, c_idx)
             if m:
-                return default_cls, m
+                return default_cls, m, _font_uin_param(m)
 
     # 2. 回退全 DEX 严格扫描 (特征字符串位于异步加载方法中，故按类+方法前缀定位)
     for _, dex_bytes in dex_data_dict.items():
@@ -152,10 +158,19 @@ def _locate_font_info_manager(dex_data_dict):
                 continue
             m = _find_method_by_proto_prefix(p, cls_idx)
             if m:
-                return cls_name, m
+                return cls_name, m, _font_uin_param(m)
 
     print(f" [WARN] [{RULE_ID}] FontInfoManager 动态定位失败，回退默认签名: {default_cls}->{default_method}")
-    return default_cls, default_method
+    return default_cls, default_method, "p4"
+
+
+def _font_uin_param(method_sig):
+    """从 FontInfoManager 方法签名里找 String 形参（uin）的 pN；找不到回退 9.2.90 的 p4。"""
+    proto = method_sig[method_sig.find("("):] if "(" in method_sig else ""
+    for t, idx in param_slots(proto):
+        if t == "Ljava/lang/String;":
+            return f"p{idx}"
+    return "p4"
 
 
 def build_block_custom_font_rules(dex_data_dict):
@@ -239,15 +254,15 @@ def build_block_custom_font_rules(dex_data_dict):
     })
 
     # 防线三：FontInfoManager 他人字体加载与下载兜底拦截
-    fim_cls, fim_method = _locate_font_info_manager(dex_data_dict)
+    fim_cls, fim_method, fim_uin_p = _locate_font_info_manager(dex_data_dict)
     rules.append({
         "name": f"FontInfoManager 他人字体加载与下载兜底拦截 ({fim_cls}->{fim_method.split('(')[0]})",
         "target_class": fim_cls,
         "target_method": fim_method,
         "type": "INSERT_BEFORE",
-        "smali": """
-    move-object/16 v0, p4
-    invoke-static {v0}, Lcom/tencent/qqnt/patch/modules/purify/BlockCustomFontModule;->shouldBlockFontForUin(Ljava/lang/String;)Z
+        "smali": f"""
+    move-object/16 v0, {fim_uin_p}
+    invoke-static {{v0}}, Lcom/tencent/qqnt/patch/modules/purify/BlockCustomFontModule;->shouldBlockFontForUin(Ljava/lang/String;)Z
     move-result v0
     if-eqz v0, :cond_pass_block_font
     const/4 v0, 0x0

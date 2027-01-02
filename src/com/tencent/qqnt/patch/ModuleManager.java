@@ -128,6 +128,8 @@ public class ModuleManager {
         register(new com.tencent.qqnt.patch.modules.misc.SignSpoofModule());
         register(new com.tencent.qqnt.patch.modules.misc.AvatarNoCropModule());
         register(new com.tencent.qqnt.patch.modules.misc.ProfileCoverNoCropModule());
+        register(new com.tencent.qqnt.patch.modules.misc.TroopAvatarNoCropModule());
+        register(new com.tencent.qqnt.patch.modules.misc.TroopCoverNoCropModule());
         register(new com.tencent.qqnt.patch.modules.misc.SsoSpyModule());
     }
 

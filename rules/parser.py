@@ -447,3 +447,51 @@ def locate_class_and_method(
                     return cls_name, info[0], info[1]
 
     return None, None, None
+
+def param_slots(proto_desc, is_static=False):
+    """把方法原型（如 "(IIJJLjava/lang/String;)V"）拆成 smali 的 param 寄存器表。
+
+    返回 [(type_desc, p_index), ...]。**p0 = this（非静态）/ 第 1 个参数（静态）**，
+    与 smali 的 pN 叫法一致：long/double 占 2 个寄存器槽位。
+
+    用途：QQ 各版本会让同一方法参数顺序变（9.2.90 vs 9.2.50 的 PendantDrawable.<init>、
+    FontInfoManager.n 都变过），规则里不能再写死 p3/p4/p5，要按实际 proto 算。
+    """
+    if not proto_desc or not proto_desc.startswith("("):
+        return []
+    end = proto_desc.find(")")
+    if end < 0:
+        return []
+    body = proto_desc[1:end]
+    types = []
+    i = 0
+    while i < len(body):
+        c = body[i]
+        if c == "[":
+            j = i
+            while j < len(body) and body[j] == "[":
+                j += 1
+            if j < len(body) and body[j] == "L":
+                k = body.find(";", j)
+                if k < 0:
+                    k = len(body) - 1
+                types.append(body[i:k + 1])
+                i = k + 1
+            else:
+                types.append(body[i:j + 1])
+                i = j + 1
+        elif c == "L":
+            k = body.find(";", i)
+            if k < 0:
+                k = len(body) - 1
+            types.append(body[i:k + 1])
+            i = k + 1
+        else:
+            types.append(c)
+            i += 1
+    slots = []
+    idx = 0 if is_static else 1
+    for t in types:
+        slots.append((t, idx))
+        idx += 2 if t in ("J", "D") else 1
+    return slots

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """屏蔽头像挂件动态规则插件 (覆盖聊天、消息列表与资料卡等界面，保留自己与 avatarId)"""
 
-from .parser import FastDexParser
+from .parser import FastDexParser, param_slots
 
 RULE_ID = "block_avatar_pendant"
 RULE_NAME = "屏蔽头像挂件"
@@ -106,10 +106,33 @@ def _locate_pendant_cache(dex_data_dict):
     return default_cls, default_m, default_n
 
 
+def _pendant_ctor_regs(proto_desc):
+    """按 proto 算 PendantDrawable.<init> 里 String 形参 / 第 2 个 long 形参的 pN。
+
+    返回 (string_p, target_id_p)。proto 为 None 时回退 9.2.90 的 p3 / p5。
+    """
+    if not proto_desc:
+        return "p3", "p5"
+    slots = param_slots(proto_desc)
+    string_p = "p3"
+    long_ps = []
+    for t, idx in slots:
+        if t == "Ljava/lang/String;":
+            string_p = f"p{idx}"
+        elif t == "J":
+            long_ps.append(idx)
+    target_p = f"p{long_ps[1]}" if len(long_ps) >= 2 else "p5"
+    return string_p, target_p
+
+
 def _locate_pendant_drawable_methods(dex_data_dict):
     cls_name = "Lcom/tencent/mobileqq/vas/pendant/drawable/PendantDrawable;"
+    # 9.2.90: <init>(JLjava/lang/String;IJI)V   （String 在 p3、第 2 个 J 在 p5）
+    # 9.2.50: <init>(IIJJLjava/lang/String;)V   （String 在 p7、第 2 个 J 仍是 p5）
+    # ⇒ 不能写死签名/寄存器：按「ctor 含 >=2 个 J + >=1 个 String 形参」嗅探，再按 proto 算 pN。
     ctor_sig = "<init>(JLjava/lang/String;IJI)V"
     found_ctor = None
+    found_ctor_proto = None
     found_p = None
     found_statics = []
     static_proto = f"({cls_name})V"
@@ -130,8 +153,11 @@ def _locate_pendant_drawable_methods(dex_data_dict):
             sig = f"{m_name}{proto_desc}"
             is_static = (access_flags & 0x0008) != 0
             is_public = (access_flags & 0x0001) != 0
-            if sig == ctor_sig and not is_static:
-                found_ctor = sig
+            if m_name == "<init>" and not is_static:
+                shapes = [t for t, _ in param_slots(proto_desc)]
+                if shapes.count("J") >= 2 and shapes.count("Ljava/lang/String;") >= 1:
+                    found_ctor = sig
+                    found_ctor_proto = proto_desc
             elif is_public and not is_static and proto_desc == "()V" and m_name != "recycle":
                 found_p = sig
             elif is_static and proto_desc == static_proto:
@@ -148,7 +174,7 @@ def _locate_pendant_drawable_methods(dex_data_dict):
         print(f" [WARN] [{RULE_ID}] PendantDrawable 静态加载方法未嗅探到，回退默认签名")
         found_statics = [f"K({cls_name})V", f"z({cls_name})V"]
 
-    return cls_name, found_ctor, found_p, found_statics
+    return cls_name, found_ctor, found_p, found_statics, found_ctor_proto
 
 
 def _locate_recent_info_process(dex_data_dict):
@@ -274,7 +300,8 @@ def build_block_avatar_pendant_rules(dex_data_dict):
     })
 
     # 防线四：PendantDrawable 全界面渲染与下载拦截（保留自己与挂件商城预览）
-    pd_cls, pd_ctor, pd_p, pd_statics = _locate_pendant_drawable_methods(dex_data_dict)
+    pd_cls, pd_ctor, pd_p, pd_statics, pd_ctor_proto = _locate_pendant_drawable_methods(dex_data_dict)
+    pd_string_p, pd_target_p = _pendant_ctor_regs(pd_ctor_proto)
     rules.append({
         "name": f"PendantDrawable 归属记录 ({pd_cls}-><init>)",
         "target_class": pd_cls,
@@ -282,10 +309,10 @@ def build_block_avatar_pendant_rules(dex_data_dict):
         "type": "REGEX_REPLACE",
         "regex": r"return-void",
         "smali": (
-            "    move-wide/16 v0, p5\n"
+            f"    move-wide/16 v0, {pd_target_p}\n"
             "    invoke-static {v0, v1}, Lcom/tencent/qqnt/patch/modules/purify/BlockAvatarPendantModule;->stashTargetId(J)V\n"
             "    move-object/16 v0, p0\n"
-            "    move-object/16 v1, p3\n"
+            f"    move-object/16 v1, {pd_string_p}\n"
             "    invoke-static {v0, v1}, Lcom/tencent/qqnt/patch/modules/purify/BlockAvatarPendantModule;->registerPendantDrawable(Ljava/lang/Object;Ljava/lang/String;)V\n"
             "    return-void"
         ),

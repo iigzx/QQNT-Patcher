@@ -70,6 +70,53 @@ public final class ImageNoCropHelper {
         }
     }
 
+    /** 群头像（10:25 实测：enter_from=50, Business_Origin=103, dst=.../troopphoto/tmp/..._photo.tmp） */
+    public static boolean skipTroopAvatar(Activity activity) {
+        try {
+            Intent intent = activity != null ? activity.getIntent() : null;
+            if (intent == null) return false;
+            if (!isTroopAvatarFlow(intent)) {
+                log(activity, "skipTroopAvatar: 非群头像流程（不处理） " + describe(activity, intent));
+                return false;
+            }
+            return doSkip(activity, intent, "troop_avatar_no_crop");
+        } catch (Throwable t) {
+            log(activity, "skipTroopAvatar 异常: " + t);
+            return false;
+        }
+    }
+
+    /** 群封面（10:25 实测：enter_from=50, Business_Origin=102, dst=.../troopphoto/tmp/..._photo.tmp） */
+    public static boolean skipTroopCover(Activity activity) {
+        try {
+            Intent intent = activity != null ? activity.getIntent() : null;
+            if (intent == null) return false;
+            if (!isTroopCoverFlow(intent)) {
+                log(activity, "skipTroopCover: 非群封面流程（不处理） " + describe(activity, intent));
+                return false;
+            }
+            return doSkip(activity, intent, "troop_cover_no_crop");
+        } catch (Throwable t) {
+            log(activity, "skipTroopCover 异常: " + t);
+            return false;
+        }
+    }
+
+    /** 群头像 / 群封面共有的判据：enter_from=50 且目标路径在 troopphoto/ 下 */
+    private static boolean isTroopFlow(Intent it) {
+        if (it.getIntExtra("enter_from", 0) != 50) return false;
+        String dst = it.getStringExtra("PhotoConst.TARGET_PATH");
+        return dst != null && dst.contains("troopphoto/");
+    }
+
+    private static boolean isTroopAvatarFlow(Intent it) {
+        return isTroopFlow(it) && it.getIntExtra("Business_Origin", -1) == 103;
+    }
+
+    private static boolean isTroopCoverFlow(Intent it) {
+        return isTroopFlow(it) && it.getIntExtra("Business_Origin", -1) == 102;
+    }
+
     /**
      * ProfileEditBusinessApiImpl.startPhotoPicker / startCropPhoto 打的标记：
      * AVATAR_TO_CIRCLE_PUBLISH_ALBUM / AVATAR_TO_CIRCLE_PUBLISH_PHOTO / AVATAR_TO_EXPERIENCE_FROM_TYPE
