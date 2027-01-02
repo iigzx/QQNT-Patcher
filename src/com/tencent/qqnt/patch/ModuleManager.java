@@ -99,7 +99,6 @@ public class ModuleManager {
         register(new com.tencent.qqnt.patch.modules.chat.ShowDownloadTimesModule());
         register(new com.tencent.qqnt.patch.modules.chat.TgStickerModule());
         register(new com.tencent.qqnt.patch.modules.chat.UnlockSwipeReplyModule());
-        register(new com.tencent.qqnt.patch.modules.chat.PokeNoCoolDownModule());
         register(new com.tencent.qqnt.patch.modules.chat.ShowPreciseBanTimeModule());
         register(new com.tencent.qqnt.patch.modules.chat.RemoveMediaLimitModule());
 
