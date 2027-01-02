@@ -131,6 +131,7 @@ public class ModuleManager {
         register(new com.tencent.qqnt.patch.modules.misc.TroopAvatarNoCropModule());
         register(new com.tencent.qqnt.patch.modules.misc.TroopCoverNoCropModule());
         register(new com.tencent.qqnt.patch.modules.misc.SsoSpyModule());
+        register(new com.tencent.qqnt.patch.modules.misc.SetHeaderUploadModule());
     }
 
     public static void initAll(Context context) {
