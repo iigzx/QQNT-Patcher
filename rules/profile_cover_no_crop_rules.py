@@ -10,7 +10,7 @@
 from .parser import dex_has_class
 
 RULE_ID = "profile_cover_no_crop"
-RULE_NAME = "资料卡封面上传原图不裁剪"
+RULE_NAME = "资料卡封面上传原图"
 RULE_DESC = "设置资料卡自定义封面时跳过裁剪流程，直接上传原图"
 RULE_ALIASES = ["profile_cover_no_crop", "cover_no_crop", "封面原图", "封面不裁剪", "资料卡封面"]
 RULE_ENABLED = True

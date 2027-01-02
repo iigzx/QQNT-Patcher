@@ -10,7 +10,7 @@
 from .parser import dex_has_class
 
 RULE_ID = "troop_avatar_no_crop"
-RULE_NAME = "群头像上传原图不裁剪"
+RULE_NAME = "群头像上传原图"
 RULE_DESC = "更换群头像时跳过裁剪流程，直接上传原图"
 RULE_ALIASES = ["troop_avatar_no_crop", "group_avatar_no_crop", "群头像原图", "群头像不裁剪"]
 RULE_ENABLED = True

@@ -53,9 +53,8 @@ public final class RawUploadHelper {
                 logOnce("skip:" + dest, "[raw_upload] 非目标流程（不处理） dest=" + dest + " stack=" + stackBrief());
                 return false;
             }
-            String toggle = "troop".equals(flow) ? "troop_avatar_no_crop" : "avatar_no_crop";
-            if (!PatchBridge.isEnabled(toggle)) {
-                logOnce("off:" + dest + ":" + flow, "[raw_upload] 流程 " + flow + " 的开关 " + toggle + " 未开，走原生压缩");
+            if (!isFlowToggleOn(flow)) {
+                logOnce("off:" + dest + ":" + flow, "[raw_upload] 流程 " + flow + " 的开关未开，走原生压缩");
                 return false;
             }
             String src = strField(compressInfo, "D");
@@ -104,9 +103,24 @@ public final class RawUploadHelper {
                 if (cn.contains("ProfileCardUtil")) return "avatar";
                 if (cn.contains("NearbyPeoplePhotoUploadProcessor")) return "nearby";
                 if (cn.contains("TroopUploadingThread")) return "troop";
+                if (cn.contains("FriendProfilePhotoHelper")) return "profile_cover";
             }
         } catch (Throwable ignored) {}
         return null;
+    }
+
+    /** 该流程要哪些开关任一开着才处理（头像=avatar_no_crop；群=两个群开关任一；资料卡封面=profile_cover_no_crop） */
+    private static boolean isFlowToggleOn(String flow) {
+        if ("avatar".equals(flow) || "nearby".equals(flow)) {
+            return PatchBridge.isEnabled("avatar_no_crop");
+        }
+        if ("troop".equals(flow)) {
+            return PatchBridge.isEnabled("troop_avatar_no_crop") || PatchBridge.isEnabled("troop_cover_no_crop");
+        }
+        if ("profile_cover".equals(flow)) {
+            return PatchBridge.isEnabled("profile_cover_no_crop");
+        }
+        return false;
     }
 
     private static String stackBrief() {

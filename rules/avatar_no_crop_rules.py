@@ -67,6 +67,14 @@ def build_avatar_no_crop_rules(dex_data_dict):
     const-string v0, "troop_avatar_no_crop"
     invoke-static {v0}, Lcom/tencent/qqnt/patch/PatchBridge;->isEnabled(Ljava/lang/String;)Z
     move-result v0
+    if-nez v0, :cond_raw_upload_try
+    const-string v0, "troop_cover_no_crop"
+    invoke-static {v0}, Lcom/tencent/qqnt/patch/PatchBridge;->isEnabled(Ljava/lang/String;)Z
+    move-result v0
+    if-nez v0, :cond_raw_upload_try
+    const-string v0, "profile_cover_no_crop"
+    invoke-static {v0}, Lcom/tencent/qqnt/patch/PatchBridge;->isEnabled(Ljava/lang/String;)Z
+    move-result v0
     if-eqz v0, :cond_raw_upload_pass
     :cond_raw_upload_try
     invoke-static {p0, p1, p4}, Lcom/tencent/qqnt/patch/modules/misc/RawUploadHelper;->tryKeepOriginal(Ljava/lang/String;Landroid/graphics/Bitmap;Ljava/lang/Object;)Z

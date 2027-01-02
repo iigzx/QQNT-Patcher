@@ -18,7 +18,7 @@ public class TroopCoverNoCropModule implements IPatchModule {
 
     @Override
     public String getName() {
-        return "群封面上传原图不裁剪";
+        return "群封面上传原图";
     }
 
     @Override
@@ -28,7 +28,7 @@ public class TroopCoverNoCropModule implements IPatchModule {
 
     @Override
     public String getSubName() {
-        return "设置群封面时跳过裁剪，直接上传原图";
+        return "设置群封面时跳过裁剪，直接上传所选原图";
     }
 
     @Override

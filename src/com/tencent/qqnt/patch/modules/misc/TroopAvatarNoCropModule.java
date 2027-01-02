@@ -18,7 +18,7 @@ public class TroopAvatarNoCropModule implements IPatchModule {
 
     @Override
     public String getName() {
-        return "群头像上传原图不裁剪";
+        return "群头像上传原图";
     }
 
     @Override
@@ -28,7 +28,7 @@ public class TroopAvatarNoCropModule implements IPatchModule {
 
     @Override
     public String getSubName() {
-        return "更换群头像时跳过裁剪，直接上传原图";
+        return "换群头像时跳过裁剪，直接上传所选原图";
     }
 
     @Override
