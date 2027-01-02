@@ -1,6 +1,8 @@
 package com.tencent.qqnt.patch.modules.misc;
 
 import com.tencent.qqnt.patch.AppContext;
+import com.tencent.qqnt.patch.config.ConfigManager;
+import com.tencent.qqnt.patch.util.MiniProto;
 import com.tencent.qqnt.patch.util.PLog;
 import com.tencent.qqnt.patch.util.StorageHelper;
 
@@ -20,8 +22,13 @@ import java.util.Locale;
  *   AppRuntime.getRuntimeService(IKernelService, "") → IKernelService.getWrapperSession()
  *     → IQQNTWrapperSession.getProfileService() → IKernelProfileService.setHeader(path, cb)
  *
- * 触发：BDH uploadFile(BdhUploadReq) 进水时，仅对 commandId == 90（头像）记录并尝试。
- * 源图：zzz/set_header.png（固定路径，1880/1080 方图都行；实测 1080x1080 PNG 493KB 通过，5846x5846 5.49MB 报 1004022）。
+ * 触发：BDH uploadFile(BdhUploadReq) 进来时按 commandId 分派：
+ *   90   → 个人头像：IKernelProfileService.setHeader(源图) 直传；
+ *   3000 → 群头像 / 群封面（kernel 没有群 setter）：把 BdhUploadReq.filePath 换成源图；
+ *   21   → 资料卡封面：同样换 filePath。
+ * 源图（均可在设置里改路径，留空用 zzz/ 下的默认名）：
+ *   个人头像 set_header.png / 群头像 set_group_avatar.png / 群封面 set_group_cover.png / 资料卡封面 set_profile_cover.png。
+ * 实测：个人头像 1080x1080 PNG 493KB 通过（5846x5846 5.49MB 报 1004022）。
  * 结果写 zzz/setheader.log。
  */
 public final class SetHeaderUploadHelper {
@@ -29,6 +36,9 @@ public final class SetHeaderUploadHelper {
     private static final String TAG = "SetHeaderUpload";
     private static final String LOG_FILE = "setheader.log";
     private static final String SRC_PNG = "set_header.png";
+    private static final String SRC_GROUP_AVATAR = "set_group_avatar.png";
+    private static final String SRC_GROUP_COVER = "set_group_cover.png";
+    private static final String SRC_PROFILE_COVER = "set_profile_cover.png";
     private static final SimpleDateFormat FMT = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
 
     /** 同一次系统时间 3 秒内只试一次（避免 BDH 重试回路把 setHeader 连打） */
@@ -42,7 +52,18 @@ public final class SetHeaderUploadHelper {
             if (req == null) return;
             long cmd = asLong(call(req, "getCommandId"));
             String file = String.valueOf(call(req, "getFilePath"));
-            if (cmd != 90L) return;
+            if (cmd == 90L) { onAvatarUpload(cmd, file); return; }
+            if (cmd == 3000L) { onTroopUpload(req, cmd, file); return; }
+            if (cmd == 21L) { onProfileCoverUpload(req, cmd, file); return; }
+        } catch (Throwable t) {
+            PLog.d(TAG, "onBdhUpload: " + t);
+            log("onBdhUpload 异常: " + t);
+        }
+    }
+
+    /** 个人头像（cmd=90）：走 IKernelProfileService.setHeader(src) 直传。 */
+    private static void onAvatarUpload(long cmd, String file) {
+        try {
             long now = System.currentTimeMillis();
             log("BDH avatar upload cmd=" + cmd + " file=" + file);
             if (now - sLastTryAt < MIN_INTERVAL_MS) { log("距上次 setHeader 不足 3s，跳过"); return; }
@@ -57,19 +78,94 @@ public final class SetHeaderUploadHelper {
             }, "ZzzSetHeader");
             t.start();
         } catch (Throwable t) {
-            PLog.d(TAG, "onBdhUpload: " + t);
-            log("onBdhUpload 异常: " + t);
+            PLog.d(TAG, "onAvatarUpload: " + t);
+            log("onAvatarUpload 异常: " + t);
         }
     }
 
-    private static String resolveSrcPath() {
+    /**
+     * 群头像 / 群封面（cmd=3000）：kernel 没有群头像 setter（IKernelGroupService 213 个方法里只有 getGroupPortrait/getGroupAvatarWall），
+     * 所以改成「在上传前把 BdhUploadReq.filePath 换成固定原图」。
+     * 用 bizInfo 区分是头像还是封面：GroupFace.UploadReq proto 的 field3(NewGroupFaceInfo) 里 field1=sub_cmd，1=群头像、0=群封面。
+     */
+    private static void onTroopUpload(Object req, long cmd, String file) {
         try {
-            File png = StorageHelper.getZzzFile(null, SRC_PNG);
-            if (png.isFile() && png.length() > 0) return png.getAbsolutePath();
+            if (file == null || !file.contains("troopphoto/")) {
+                log("BDH cmd=" + cmd + " 文件不在 troopphoto/ 下，跳过: " + file);
+                return;
+            }
+            Object bizObj = call(req, "getBizInfo");
+            byte[] biz = (bizObj instanceof byte[]) ? (byte[]) bizObj : null;
+            int sub = parseGroupSubCmd(biz);
+            String label; String configured; String defName;
+            if (sub == 1) { label = "群头像"; configured = ConfigManager.getSetHeaderGroupAvatarSrc(); defName = SRC_GROUP_AVATAR; }
+            else if (sub == 0) { label = "群封面"; configured = ConfigManager.getSetHeaderGroupCoverSrc(); defName = SRC_GROUP_COVER; }
+            else { log("BDH cmd=" + cmd + " sub_cmd=" + sub + " 无法区分群头像/群封面，跳过 file=" + file); return; }
+            swapUploadFile(req, cmd, label, file, configured, defName);
         } catch (Throwable t) {
-            log("resolveSrcPath 异常: " + t);
+            log("onTroopUpload 异常: " + t);
+        }
+    }
+
+    /** 从 cmd=3000 的 bizInfo（GroupFace.UploadReq proto）里取 sub_cmd：field3.field1；1=群头像、0=群封面，取不到返回 -1。 */
+    public static int parseGroupSubCmd(byte[] biz) {
+        if (biz == null) return -1;
+        byte[] info = MiniProto.getBytes(biz, 3);
+        if (info == null) return -1;
+        return (int) MiniProto.getVarint(info, 1);
+    }
+
+    /** 资料卡封面（cmd=21，.profilecard/IMG*.jpg）：同样在上传前把 filePath 换成固定原图。 */
+    private static void onProfileCoverUpload(Object req, long cmd, String file) {
+        try {
+            if (file == null || !file.contains(".profilecard/")) {
+                log("BDH cmd=" + cmd + " 文件不在 .profilecard/ 下，跳过: " + file);
+                return;
+            }
+            swapUploadFile(req, cmd, "资料卡封面", file, ConfigManager.getSetHeaderProfileCoverSrc(), SRC_PROFILE_COVER);
+        } catch (Throwable t) {
+            log("onProfileCoverUpload 异常: " + t);
+        }
+    }
+
+    /** 把 BdhUploadReq.filePath（public 字段）改指向固定原图；找不到固定图就保持原上传。 */
+    private static void swapUploadFile(Object req, long cmd, String label, String origFile,
+                                       String configured, String defName) {
+        String src = resolveSrcFile(configured, defName);
+        if (src == null) {
+            log("[" + label + "] 固定图不存在（配置=\"" + (configured == null ? "" : configured)
+                    + "\"，默认 zzz/" + defName + "），保持原上传: " + origFile);
+            return;
+        }
+        if (origFile != null && origFile.equals(src)) { log("[" + label + "] 上传的就是固定图，跳过"); return; }
+        try {
+            java.lang.reflect.Field f = req.getClass().getField("filePath");
+            f.set(req, src);
+            File sf = new File(src);
+            log("[" + label + "] BDH cmd=" + cmd + " 固定图替换上传文件: " + origFile + " -> " + src
+                    + " (" + sf.length() + " B, " + jpegDims(sf) + ")");
+        } catch (Throwable t) {
+            log("[" + label + "] 改 filePath 失败: " + t);
+        }
+    }
+
+    /** configured 为空 → zzz/<defName>；绝对路径直接用；否则当 zzz 下文件名。 */
+    private static String resolveSrcFile(String configured, String defName) {
+        try {
+            String p = configured == null ? "" : configured.trim();
+            File f;
+            if (p.isEmpty()) f = StorageHelper.getZzzFile(null, defName);
+            else if (p.startsWith("/")) f = new File(p);
+            else f = StorageHelper.getZzzFile(null, p);
+            if (f.isFile() && f.length() > 0) return f.getAbsolutePath();
+        } catch (Throwable t) {
+            log("resolveSrcFile 异常: " + t);
         }
         return null;
+    }
+
+    private static String resolveSrcPath() {
+        return resolveSrcFile(ConfigManager.getSetHeaderAvatarSrc(), SRC_PNG);
     }
 
     private static void trySetHeader(final String src) {

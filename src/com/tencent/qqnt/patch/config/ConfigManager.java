@@ -33,6 +33,10 @@ public class ConfigManager {
     public static final String KEY_PIC_SUMMARY_FIXED_TEXT = "zzz_pic_summary_fixed_text";
     public static final String KEY_PIC_SUMMARY_LOCAL_PATH = "zzz_pic_summary_local_path";
     public static final String KEY_PIC_SUMMARY_API_URL    = "zzz_pic_summary_api_url";
+    public static final String KEY_SET_HEADER_AVATAR_SRC        = "zzz_set_header_avatar_src";
+    public static final String KEY_SET_HEADER_GROUP_AVATAR_SRC  = "zzz_set_header_group_avatar_src";
+    public static final String KEY_SET_HEADER_GROUP_COVER_SRC   = "zzz_set_header_group_cover_src";
+    public static final String KEY_SET_HEADER_PROFILE_COVER_SRC = "zzz_set_header_profile_cover_src";
 
     private static final Map<String, Boolean> sFlagCache = new ConcurrentHashMap<>();
     private static volatile boolean sCacheLoaded = false;
@@ -187,6 +191,15 @@ public class ConfigManager {
     public static void setPicSummaryLocalPath(String path) { setString(KEY_PIC_SUMMARY_LOCAL_PATH, path); }
     public static String getPicSummaryApiUrl() { return getString(KEY_PIC_SUMMARY_API_URL, ""); }
     public static void setPicSummaryApiUrl(String url) { setString(KEY_PIC_SUMMARY_API_URL, url); }
+
+    public static String getSetHeaderAvatarSrc() { return getString(KEY_SET_HEADER_AVATAR_SRC, ""); }
+    public static void setSetHeaderAvatarSrc(String path) { setString(KEY_SET_HEADER_AVATAR_SRC, path); }
+    public static String getSetHeaderGroupAvatarSrc() { return getString(KEY_SET_HEADER_GROUP_AVATAR_SRC, ""); }
+    public static void setSetHeaderGroupAvatarSrc(String path) { setString(KEY_SET_HEADER_GROUP_AVATAR_SRC, path); }
+    public static String getSetHeaderGroupCoverSrc() { return getString(KEY_SET_HEADER_GROUP_COVER_SRC, ""); }
+    public static void setSetHeaderGroupCoverSrc(String path) { setString(KEY_SET_HEADER_GROUP_COVER_SRC, path); }
+    public static String getSetHeaderProfileCoverSrc() { return getString(KEY_SET_HEADER_PROFILE_COVER_SRC, ""); }
+    public static void setSetHeaderProfileCoverSrc(String path) { setString(KEY_SET_HEADER_PROFILE_COVER_SRC, path); }
 
     public static String getAlias(String moduleId) {
         return moduleId != null ? ID_ALIASES.get(moduleId) : null;
