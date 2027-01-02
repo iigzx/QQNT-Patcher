@@ -29,7 +29,7 @@ def _has_field(p, owner_cls, field_name, field_type):
     return False
 
 
-def _has_method(p, class_idx, target_name, target_proto, require_instance=True):
+def _class_has_method(p, class_idx, target_name, target_proto, require_instance=True):
     for m_name, proto_desc, _, _, access_flags in p.get_class_methods(class_idx):
         if m_name == target_name and proto_desc == target_proto:
             if require_instance and (access_flags & 0x8):
@@ -119,7 +119,7 @@ def _inspect_group_abtest_class(parser, cls_name, c_idx):
             continue
         if not _has_field(parser, group_cls, "B", group_cls):
             continue
-        if not _has_method(parser, g_idx, "shouldShowEntry", "()Z", require_instance=True):
+        if not _class_has_method(parser, g_idx, "shouldShowEntry", "()Z", require_instance=True):
             continue
         group_field = _find_group_field_in_method(parser, cls_name, group_cls, code_off)
         if not group_field:

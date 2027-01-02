@@ -523,6 +523,11 @@ public class SimplifySettingMeModule implements IPatchModule {
             } else if (type.getName().endsWith("QUIBlendTextView")) {
                 f.setAccessible(true);
                 subTitle = f;
+            } else if (subTitle == null && "android.widget.TextView".equals(type.getName())) {
+                // 9.2.50 副标题（如「限时推广」）是纯 TextView（不是 QUIBlendTextView）；
+                // 不能按子类抓：RedTouchTextView 那个是红点角标文字，不是副标题
+                f.setAccessible(true);
+                subTitle = f;
             }
         }
         sCachedRedContainerField = redContainer;

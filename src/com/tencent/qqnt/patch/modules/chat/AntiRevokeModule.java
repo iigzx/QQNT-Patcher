@@ -149,6 +149,37 @@ public class AntiRevokeModule implements IPatchModule {
         return -1;
     }
 
+    private static volatile Object sFacadeCache = null;
+
+    /**
+     * 取 IMessageFacade 实例。
+     * 9.2.50 的 IMessageFacade 继承的是 mqq/app/api/IRuntimeService（不是 QRouteApi），
+     * 直接 QRoute.api(IMessageFacade.class) 会 ClassCastException；改为走 AppRuntime.getRuntimeService，
+     * 取不到再回落 QRoute.api（9.2.90+ 的路径）。
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object getMessageFacade(Class<?> facadeClz) {
+        Object cached = sFacadeCache;
+        if (cached != null && facadeClz.isInstance(cached)) return cached;
+        try {
+            Object app = AppContext.getAppRuntime();
+            if (app != null) {
+                Method m = app.getClass().getMethod("getRuntimeService", Class.class, String.class);
+                Object f = m.invoke(app, facadeClz, "");
+                if (f != null) {
+                    sFacadeCache = f;
+                    return f;
+                }
+            }
+        } catch (Throwable ignored) { }
+        try {
+            Object f = QRoute.api((Class) facadeClz);
+            if (f != null) sFacadeCache = f;
+            return f;
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
     // 查库预检核心：查本地消息是否存在（缓存接口类与反射方法，减少漫游同步期反射开销）
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static boolean queryMsgExists(String peerUin, int istroop, long msgSeq) {
@@ -159,7 +190,7 @@ public class AntiRevokeModule implements IPatchModule {
                 facadeClz = Class.forName("com.tencent.mobileqq.msg.api.IMessageFacade");
                 sMessageFacadeClz = facadeClz;
             }
-            Object facade = QRoute.api((Class) facadeClz);
+            Object facade = getMessageFacade(facadeClz);
             if (facade != null) {
                 Method queryM = sQueryMsgMethod;
                 if (queryM == null || !queryM.getDeclaringClass().isAssignableFrom(facade.getClass())) {

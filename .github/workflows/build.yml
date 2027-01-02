@@ -342,6 +342,7 @@ jobs:
         run: |
           cd qqPatch
           python3 scan_files.py --check
+          python3 tests/rules_smoke.py
           python3 tests/run_tests.py --clean
           rm -rf build_cache/tests_run
 
@@ -371,6 +372,18 @@ jobs:
           touch -d "@$(stat -c %Y QQ.apk)" QQ.apk
           ls -lh QQ.apk
 
+      - name: 15.5 从 secrets 还原自定义签名密钥
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          cd qqPatch
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > tools/debug.keystore
+            echo "写入自定义签名密钥: $(stat -c%s tools/debug.keystore) bytes"
+          else
+            echo "未设 KEYSTORE_BASE64，继续用步骤 13 生成的 debug.keystore"
+          fi
+
       - name: 16. 缓存 patcher 增量构建产物 (build_cache)
         id: cache-build
         uses: actions/cache@v4
@@ -385,6 +398,9 @@ jobs:
         env:
           SIGNER: ${{ steps.resolve.outputs.signer }}
           QQ_VERSION: ${{ steps.resolve.outputs.qq_version }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           cd qqPatch
           python3 patcher.py --signer="$SIGNER" QQ.apk QQ_Patched.apk

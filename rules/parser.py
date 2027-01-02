@@ -367,6 +367,39 @@ class FastDexParser:
         return f"{info[0]}{info[1]}" if info else None
 
 
+def dex_has_class(dex_data_dict, cls):
+    """在所有 dex 字节流里粗查类描述符字面量（只做快速否定，不解析 dex 结构）。
+
+    cls 形如 "Lcom/tencent/xxx/YYY;"。多个规则插件原先各自拷了一份同名实现，统一到这里。
+    """
+    b = cls.encode()
+    for _, dex_bytes in dex_data_dict.items():
+        if b in dex_bytes:
+            return True
+    return False
+
+
+def dex_has_method(dex_data_dict, cls, method_desc):
+    """在所有 dex 里找类 cls 的方法（method_desc = "name(proto)ret"，如 "d(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;"）。
+
+    与 dex_has_class 不同：这里要解析 dex 的方法表，比 bytes 包含慢，只在按名字定位后才用。
+    返回 True / False。
+    """
+    for _, dex_bytes in dex_data_dict.items():
+        if cls.encode() not in dex_bytes:
+            continue
+        p = FastDexParser(dex_bytes)
+        if not p.valid:
+            continue
+        ci = p.find_class_index(cls)
+        if ci == -1:
+            continue
+        for m in p.get_class_methods(ci):
+            if f"{m[0]}{m[1]}" == method_desc:
+                return True
+    return False
+
+
 def parse_semver(ver_str):
     """解析语义化版本号 (major, minor, patch)，失败返回 None。"""
     if not ver_str:

@@ -7,6 +7,7 @@ import com.tencent.qqnt.patch.IPatchModule;
 import com.tencent.qqnt.patch.ModuleManager;
 import com.tencent.qqnt.patch.config.FeatureConfig;
 import com.tencent.qqnt.patch.plugin.PluginManager;
+import com.tencent.qqnt.patch.util.CrashLogger;
 import com.tencent.qqnt.patch.util.PLog;
 
 import java.lang.reflect.Method;
@@ -17,6 +18,7 @@ import java.util.List;
 public class SettingSearchInjector {
 
     public static void inject(Object rootNodeObj) {
+        try { CrashLogger.install(); } catch (Throwable ignored) {}
         if (!(rootNodeObj instanceof c)) return;
         try {
             c rootNode = (c) rootNodeObj;
@@ -110,7 +112,7 @@ public class SettingSearchInjector {
         }
 
         @Override
-        public void f(String title, Context context, String search) {
+        public void f(Context context, String title, String search) {
         }
     }
 
@@ -134,7 +136,7 @@ public class SettingSearchInjector {
         }
 
         @Override
-        public void f(String title, Context context, String search) {
+        public void f(Context context, String title, String search) {
             if ("聊天".equals(title)) {
                 ZzzSettingFragment.startCategory(context, IPatchModule.CATEGORY_CHAT);
             } else if ("净化".equals(title)) {
@@ -173,7 +175,8 @@ public class SettingSearchInjector {
         }
 
         @Override
-        public void f(String title, Context context, String search) {
+        public void f(Context context, String title, String search) {
+            PLog.i("Search", "点击分类节点: title=" + title + " cat=" + getCategory() + " search=" + search);
             ZzzSettingFragment.startCategory(context, getCategory(), title);
         }
     }
@@ -233,7 +236,7 @@ public class SettingSearchInjector {
         }
 
         @Override
-        public void f(String title, Context context, String search) {
+        public void f(Context context, String title, String search) {
             String highlightTarget = "动态脚本".equals(title) ? null : title;
             ZzzSettingFragment.startPlugins(context, highlightTarget);
         }

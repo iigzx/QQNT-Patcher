@@ -52,6 +52,10 @@ BUILTIN_FEATURES = {
         "desc": "自定义应用图标 (杂项)",
         "aliases": ["custom_icon", "icon", "icons", "图标", "换图标", "应用图标"],
     },
+    "priv_storage": {
+        "desc": "允许三方APP访问私有存储 (DocumentsProvider)",
+        "aliases": ["priv_storage", "privstorage", "storage", "私有存储", "文档提供器", "文件提供器"],
+    },
 }
 
 # 模块间前置依赖关系
@@ -61,6 +65,7 @@ FEATURE_DEPENDENCIES = {
     "custom_icon": {"setting"},  # 自定义图标依赖设置中心容器挂载
     "script": {"setting"},       # 动态脚本入口与二级页面依赖设置中心容器挂载
     "floating_ball": {"script"}, # 脚本悬浮球快捷入口依赖脚本生态
+    "priv_storage": {"setting"}, # 私有存储开关挂在 Zzz 设置页，依赖设置中心容器挂载
 }
 
 BUS_DEPENDENCIES = {
