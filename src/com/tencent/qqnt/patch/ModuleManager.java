@@ -130,7 +130,6 @@ public class ModuleManager {
         register(new com.tencent.qqnt.patch.modules.misc.AvatarNoCropModule());
         register(new com.tencent.qqnt.patch.modules.misc.ProfileCoverNoCropModule());
         register(new com.tencent.qqnt.patch.modules.misc.SsoSpyModule());
-        register(new com.tencent.qqnt.patch.modules.misc.AvatarOverlayModule());
     }
 
     public static void initAll(Context context) {
