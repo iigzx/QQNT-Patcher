@@ -32,7 +32,9 @@ public final class SetHeaderUploadHelper {
     private static final String SRC_PNG = "set_header_src.png";
     private static final SimpleDateFormat FMT = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
 
-    private static volatile boolean sTried = false;
+    /** 同一次系统时间 3 秒内只试一次（避免 BDH 重试回路把 setHeader 连打） */
+    private static volatile long sLastTryAt = 0L;
+    private static final long MIN_INTERVAL_MS = 3000L;
 
     private SetHeaderUploadHelper() {}
 
@@ -42,13 +44,15 @@ public final class SetHeaderUploadHelper {
             long cmd = asLong(call(req, "getCommandId"));
             String file = String.valueOf(call(req, "getFilePath"));
             if (cmd != 90L) return;
+            long now = System.currentTimeMillis();
             log("BDH avatar upload cmd=" + cmd + " file=" + file);
-            if (sTried) { log("本轮已试过 setHeader，跳过"); return; }
-            sTried = true;
+            if (now - sLastTryAt < MIN_INTERVAL_MS) { log("距上次 setHeader 不足 3s，跳过"); return; }
+            sLastTryAt = now;
             final String src = resolveSrcPath();
             if (src == null) { log("找不到源图：zzz/" + SRC_TXT + " 或 zzz/" + SRC_PNG); return; }
             File f = new File(src);
             if (!f.isFile() || f.length() <= 0L) { log("源图不存在: " + src); return; }
+            log("源图 " + src + " size=" + f.length() + " dims=" + jpegDims(f));
             Thread t = new Thread(new Runnable() {
                 @Override public void run() { trySetHeader(src); }
             }, "ZzzSetHeader");
@@ -126,6 +130,36 @@ public final class SetHeaderUploadHelper {
             sb.append(args[i]);
         }
         return sb.toString();
+    }
+
+    /** 读 PNG / JPEG 的宽高（读不到返回 "?"）。 */
+    private static String jpegDims(File f) {
+        try {
+            byte[] h = new byte[32];
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            int n;
+            try { n = in.read(h); } finally { try { in.close(); } catch (Throwable ignored) {} }
+            if (n >= 24 && (h[0] & 0xFF) == 0x89 && h[1] == 'P') {
+                int w = ((h[16] & 0xFF) << 24) | ((h[17] & 0xFF) << 16) | ((h[18] & 0xFF) << 8) | (h[19] & 0xFF);
+                int hh = ((h[20] & 0xFF) << 24) | ((h[21] & 0xFF) << 16) | ((h[22] & 0xFF) << 8) | (h[23] & 0xFF);
+                return w + "x" + hh;
+            }
+            if (n >= 4 && (h[0] & 0xFF) == 0xFF && (h[1] & 0xFF) == 0xD8) {
+                int i = 2;
+                while (i + 9 < n) {
+                    if ((h[i] & 0xFF) != 0xFF) break;
+                    int marker = h[i + 1] & 0xFF;
+                    int len = ((h[i + 2] & 0xFF) << 8) | (h[i + 3] & 0xFF);
+                    if (marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC) {
+                        int hh = ((h[i + 5] & 0xFF) << 8) | (h[i + 6] & 0xFF);
+                        int w = ((h[i + 7] & 0xFF) << 8) | (h[i + 8] & 0xFF);
+                        return w + "x" + hh;
+                    }
+                    i += 2 + len;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return "?";
     }
 
     private static Object call(Object o, String name) {
