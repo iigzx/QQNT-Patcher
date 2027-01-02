@@ -16,7 +16,7 @@ import java.util.List;
  * 打开后，换头像/群头像/群封面/资料卡封面时，改用 zzz 下的固定原图上传：
  *   - 个人头像（BDH cmd=90）→ IKernelProfileService.setHeader(源图) 直传（绕开 JPEG 重编码，保留 alpha）；
  *   - 群头像 / 群封面（BDH cmd=3000）→ 把上传请求的 filePath 换成源图（kernel 无群头像 setter）；
- *     群封面要求 clip_info 非空（实测空则失败）⇒ 自动按 1080:610 给固定图补居中裁剪框；
+ *     群封面固定图要 ≥1080x610（实测 804x804 被服务端拒、1080x1080 成功），偏小会写日志提示；
  *   - 资料卡封面（BDH cmd=21）→ 同法换 filePath。
  * 源图路径可在设置里改（留空用默认名）；日志写 zzz/setheader.log。
  * 实测：个人头像 1080x1080 PNG 493KB 通过（onResult 0），5846x5846 5.49MB 报 1004022。

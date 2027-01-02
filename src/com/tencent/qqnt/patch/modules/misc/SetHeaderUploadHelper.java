@@ -6,7 +6,6 @@ import com.tencent.qqnt.patch.util.MiniProto;
 import com.tencent.qqnt.patch.util.PLog;
 import com.tencent.qqnt.patch.util.StorageHelper;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Method;
@@ -30,6 +29,7 @@ import java.util.Locale;
  * 源图（均可在设置里改路径，留空用 zzz/ 下的默认名）：
  *   个人头像 set_header.png / 群头像 set_group_avatar.png / 群封面 set_group_cover.png / 资料卡封面 set_profile_cover.png。
  * 实测：个人头像 1080x1080 PNG 493KB 通过（5846x5846 5.49MB 报 1004022）。
+ * 群封面固定图要 ≥1080x610：804x804 被服务端拒，1080x1080 成功（clip_info 不是门槛）。
  * 结果写 zzz/setheader.log。
  */
 public final class SetHeaderUploadHelper {
@@ -107,88 +107,36 @@ public final class SetHeaderUploadHelper {
             else if (sub == 0) { label = "群封面"; configured = ConfigManager.getSetHeaderGroupCoverSrc(); defName = SRC_GROUP_COVER; }
             else { log("BDH cmd=" + cmd + " sub_cmd=" + sub + " 无法区分群头像/群封面，跳过 file=" + file); return; }
             String src = swapUploadFile(req, cmd, label, file, configured, defName);
-            if (sub == 0 && src != null) patchCoverClipInReq(req, biz, src);
+            if (sub == 0 && src != null) checkCoverSize(src);
         } catch (Throwable t) {
             log("onTroopUpload 异常: " + t);
         }
     }
 
     /**
-     * 群封面（sub_cmd=0）必须带 clip_info：2027-01-02 19:51 实测两次 clip_info 为空的群封面都失败
-     * （biz=…1a0408001200…），17:27 成功那次带 clip_info=0,235,1080,845（1080x610）。
-     * 我们「跳过裁剪」的流程不会写 key_clip_info，clip_info 就是空的 ⇒ 这里按 1080:610 给固定图补一个居中裁剪框。
+     * 群封面（sub_cmd=0）对固定图尺寸有要求：2027-01-02 实测
+     *   804x804 → 服务端拒（19:51 ×2、21:15 ×2、21:45 ×2 全失败，无论 clip_info 空还是有）；
+     *   1080x1080 → 成功（17:27:56 与 21:46:25）。
+     * 这里只做提示，不改 biz（clip_info 不是门槛：17:27:56 群封面 clip 为空照样成功）。
      */
-    private static void patchCoverClipInReq(Object req, byte[] biz, String src) {
+    private static void checkCoverSize(String src) {
         try {
             int[] d = imageDims(new File(src));
-            int w = d == null ? 0 : d[0];
-            int h = d == null ? 0 : d[1];
-            byte[] patched = patchGroupCoverClip(biz, w, h);
-            if (patched == null) {
-                log("[群封面] biz 的 clip_info 无需补（已有或算不出尺寸 " + w + "x" + h + "），保持原 biz");
-                return;
+            if (d == null) { log("[群封面] 固定图尺寸读不到: " + src); return; }
+            if (coverSizeTooSmall(d[0], d[1])) {
+                log("[群封面] 固定图偏小 " + d[0] + "x" + d[1] + "（建议 ≥" + COVER_W + "x" + COVER_H
+                        + "，实测 804x804 会被服务端拒）: " + src);
+            } else {
+                log("[群封面] 固定图尺寸 " + d[0] + "x" + d[1] + " OK");
             }
-            int[] r = coverClipRect(w, h);
-            req.getClass().getField("bizInfo").set(req, patched);
-            log("[群封面] 补 clip_info=" + r[0] + "," + r[1] + "," + r[2] + "," + r[3]
-                    + " (" + w + "x" + h + " → 1080:610) biz=" + hex(patched));
         } catch (Throwable t) {
-            log("[群封面] 补 clip_info 失败: " + t);
+            log("[群封面] checkCoverSize 异常: " + t);
         }
     }
 
-    /** 群封面居中裁剪框 {left, top, right, bottom}：按 1080:610 取能塞进图里的最大居中矩形；尺寸无效返回 null。 */
-    public static int[] coverClipRect(int imgW, int imgH) {
-        if (imgW <= 0 || imgH <= 0) return null;
-        double ratio = (double) COVER_W / (double) COVER_H;
-        int cw;
-        int ch;
-        if (imgW >= (double) imgH * ratio) {
-            ch = imgH;
-            cw = (int) Math.round(imgH * ratio);
-            if (cw > imgW) cw = imgW;
-        } else {
-            cw = imgW;
-            ch = (int) Math.round(imgW / ratio);
-            if (ch > imgH) ch = imgH;
-        }
-        int left = (imgW - cw) / 2;
-        int top = (imgH - ch) / 2;
-        return new int[] { left, top, left + cw, top + ch };
-    }
-
-    /**
-     * 只处理「sub_cmd=0（群封面）+ clip_info 为空」的 biz：补上 1080:610 居中裁剪框，返回新的 bizInfo；
-     * 其它情况（不是群封面 / 已有 clip / 图尺寸拿不到）返回 null，调用方保持原 biz 不动。
-     */
-    public static byte[] patchGroupCoverClip(byte[] biz, int imgW, int imgH) {
-        if (biz == null) return null;
-        if (parseGroupSubCmd(biz) != 0) return null;
-        byte[] info = MiniProto.getBytes(biz, 3);
-        if (info == null) return null;
-        byte[] clip = MiniProto.getBytes(info, 2);
-        if (clip != null && clip.length > 0) return null;
-        int[] r = coverClipRect(imgW, imgH);
-        if (r == null) return null;
-        ByteArrayOutputStream c = new ByteArrayOutputStream();
-        writeVarintField(c, 1, r[0]);
-        writeVarintField(c, 2, r[1]);
-        writeVarintField(c, 3, r[2]);
-        writeVarintField(c, 4, r[3]);
-        byte[] newInfo = MiniProto.setBytes(info, 2, c.toByteArray());
-        return MiniProto.setBytes(biz, 3, newInfo);
-    }
-
-    private static void writeVarintField(ByteArrayOutputStream out, int field, int value) {
-        MiniProto.writeVarint(out, ((long) field << 3) | 0);
-        MiniProto.writeVarint(out, value);
-    }
-
-    private static String hex(byte[] b) {
-        if (b == null) return "null";
-        StringBuilder sb = new StringBuilder(b.length * 2);
-        for (byte x : b) sb.append(Character.forDigit((x >> 4) & 0xF, 16)).append(Character.forDigit(x & 0xF, 16));
-        return sb.toString();
+    /** 群封面固定图是否偏小（宽 < 1080 或 高 < 610 视为偏小；实测 804x804 失败、1080x1080 成功）。 */
+    public static boolean coverSizeTooSmall(int imgW, int imgH) {
+        return imgW <= 0 || imgH <= 0 || imgW < COVER_W || imgH < COVER_H;
     }
 
     /** 从 cmd=3000 的 bizInfo（GroupFace.UploadReq proto）里取 sub_cmd：field3.field1；1=群头像、0=群封面，取不到返回 -1。 */

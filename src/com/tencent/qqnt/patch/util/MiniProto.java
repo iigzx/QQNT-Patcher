@@ -82,52 +82,6 @@ public class MiniProto {
         return null;
     }
 
-    /**
-     * 把顶层 targetField 的 length-delimited 字段整段换成 value（原来是空的、没写也一律换掉；原来没有就追加到末尾）；
-     * 其它字段（含 unknown / wire 0/1/5）原样复制。同一字段重复出现时只保留第一个。
-     */
-    public static byte[] setBytes(byte[] data, int targetField, byte[] value) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        if (data == null) data = new byte[0];
-        byte[] v = value == null ? new byte[0] : value;
-        Reader reader = new Reader(data);
-        boolean replaced = false;
-        while (reader.hasMore()) {
-            int start = reader.getPos();
-            long tag = reader.readVarint();
-            int field = (int) (tag >>> 3);
-            int wire = (int) (tag & 7);
-            if (wire == 0) {
-                reader.readVarint();
-            } else if (wire == 1) {
-                reader.skip(8);
-            } else if (wire == 2) {
-                byte[] sub = reader.readBytes();
-                if (sub == null) break;
-                if (field == targetField) {
-                    if (!replaced) {
-                        writeVarint(out, ((long) targetField << 3) | 2);
-                        writeVarint(out, v.length);
-                        out.write(v, 0, v.length);
-                        replaced = true;
-                    }
-                    continue;
-                }
-            } else if (wire == 5) {
-                reader.skip(4);
-            } else {
-                break;
-            }
-            out.write(data, start, reader.getPos() - start);
-        }
-        if (!replaced) {
-            writeVarint(out, ((long) targetField << 3) | 2);
-            writeVarint(out, v.length);
-            out.write(v, 0, v.length);
-        }
-        return out.toByteArray();
-    }
-
     public static String getString(byte[] data, int targetField) {
         byte[] b = getBytes(data, targetField);
         return b != null ? new String(b, StandardCharsets.UTF_8) : "";
