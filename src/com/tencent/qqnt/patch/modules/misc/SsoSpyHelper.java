@@ -152,6 +152,39 @@ public final class SsoSpyHelper {
         return false;
     }
 
+    /**
+     * 群头像 / 群封面上传响应：挂在 troop/helper/a.d(FileMsg, GroupFace$UploadRsp, TroopUploadingThread$b) 之前，
+     * 记服务端回来的 err_code / err_msg / result / seq / file_name（反射 PB 字段再调 get()）。
+     * 用途：确认「固定图替换后群封面上传到底报什么错」。
+     */
+    public static void onTroopUploadRsp(Object fileMsg, Object rsp) {
+        try {
+            if (rsp == null) return;
+            StringBuilder sb = new StringBuilder();
+            sb.append(FMT.format(new Date())).append(" TROOP uploadRsp");
+            sb.append(" err_code=").append(pbGet(rsp, "err_code"));
+            sb.append(" err_msg=").append(pbGet(rsp, "err_msg"));
+            sb.append(" result=").append(pbGet(rsp, "result"));
+            sb.append(" seq=").append(pbGet(rsp, "seq"));
+            sb.append(" file_name=").append(pbGet(rsp, "file_name"));
+            writeLine(sb.toString());
+        } catch (Throwable t) {
+            PLog.d(TAG, "onTroopUploadRsp: " + t);
+        }
+    }
+
+    private static String pbGet(Object rsp, String field) {
+        try {
+            java.lang.reflect.Field f = rsp.getClass().getField(field);
+            Object v = f.get(rsp);
+            if (v == null) return "null";
+            Object r = v.getClass().getMethod("get").invoke(v);
+            return String.valueOf(r);
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
     /** 日志文件上限：超过就停止写入（不再追加，也不清空），防止长期开着把存储写满。 */
     private static final long MAX_LOG_BYTES = 16L * 1024 * 1024;
 

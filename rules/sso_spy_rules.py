@@ -7,6 +7,7 @@ QQ 的头像/挂件接口（OidbSvc.0xdfa_0 等）走 MSF 长链，HTTP 抓包�
   2. com.tencent.qphone.base.remote.ToServiceMsg.putWupBuffer([B)        —— 记 payload
 开关：sso_spy（默认关）。只写日志、不改行为，helper 内 try/catch 全吞。
 v15 补：头像 / 头像设置不走 ToServiceMsg ⇒ 再加 BDH uploadFile、IKernelProfileService.setHeader / updateProfileData 三个挂钩点。
+群头像/群封面上传响应：再加 troop/helper/a.d(FileMsg, GroupFace$UploadRsp, …) 之前，记 err_code / err_msg。
 """
 
 from .parser import dex_has_class
@@ -102,6 +103,24 @@ def build_sso_spy_rules(dex_data_dict):
     if-eqz v0, :cond_sso_spy_upd
     invoke-static {p1, p2}, Lcom/tencent/qqnt/patch/modules/misc/SsoSpyHelper;->onUpdateProfileData(Ljava/lang/Object;Ljava/lang/Object;)V
     :cond_sso_spy_upd
+""",
+        })
+
+    # 群头像 / 群封面上传响应（GroupFace.UploadRsp）：记 err_code / err_msg，确认固定图替换后到底报什么错
+    troop_helper = "Lcom/tencent/mobileqq/troop/helper/a;"
+    if dex_has_class(dex_data_dict, troop_helper):
+        rules.append({
+            "name": f"SSO 抓包 - 群头像/封面上传响应 ({troop_helper}->d)",
+            "target_class": troop_helper,
+            "target_method": "d(Lcom/tencent/mobileqq/transfile/FileMsg;Ltencent/trpc/qqgroup/GroupFace$UploadRsp;Lcom/tencent/mobileqq/troop/avatar/TroopUploadingThread$b;)V",
+            "type": "INSERT_BEFORE",
+            "smali": """
+    const-string v0, "sso_spy"
+    invoke-static {v0}, Lcom/tencent/qqnt/patch/PatchBridge;->isEnabled(Ljava/lang/String;)Z
+    move-result v0
+    if-eqz v0, :cond_sso_spy_troop_rsp
+    invoke-static {p1, p2}, Lcom/tencent/qqnt/patch/modules/misc/SsoSpyHelper;->onTroopUploadRsp(Ljava/lang/Object;Ljava/lang/Object;)V
+    :cond_sso_spy_troop_rsp
 """,
         })
 
