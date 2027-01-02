@@ -6,13 +6,12 @@
     · 90   （个人头像）→ 另开线程反射走 AppRuntime → IKernelService.getWrapperSession()
              → IQQNTSession.getProfileService() → IKernelProfileService.setHeader(源图, cb)
              （绕开 BDH 的 jpg 重编码，保留 alpha；2027-01-02 实测 onResult 0 成功）
-    · 3000 （群头像 / 群封面）→ kernel 没有群头像 setter（IKernelGroupService 无 set/upload 头像），
-             改成把 BdhUploadReq.filePath 换成源图；用 bizInfo 里的 sub_cmd 区分（1=群头像，0=群封面）
-             群封面固定图要 ≥1080x610（实测 804x804 被服务端拒、1080x1080 成功；clip_info 不是门槛）→ 尺寸偏小记一条日志提示
+    · 3000 （群头像，sub_cmd=1）→ kernel 没有群头像 setter（IKernelGroupService 无 set/upload 头像），
+             改成把 BdhUploadReq.filePath 换成源图；sub_cmd=0 是群封面 → 不支持固定原图（实测全被拒），放行原上传
     · 21   （资料卡封面 .profilecard/IMG*.jpg）→ 同法换 filePath
 
 开关：set_header_upload（默认关）。源图路径可在模块配置里改，留空用 zzz/ 下默认名：
-set_header.png / set_group_avatar.png / set_group_cover.png / set_profile_cover.png。
+set_header.png / set_group_avatar.png / set_profile_cover.png。
 """
 
 from .parser import dex_has_class

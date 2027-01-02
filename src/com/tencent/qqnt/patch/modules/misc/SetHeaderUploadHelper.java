@@ -24,12 +24,12 @@ import java.util.Locale;
  *
  * 触发：BDH uploadFile(BdhUploadReq) 进来时按 commandId 分派：
  *   90   → 个人头像：IKernelProfileService.setHeader(源图) 直传；
- *   3000 → 群头像 / 群封面（kernel 没有群 setter）：把 BdhUploadReq.filePath 换成源图；
+ *   3000 → 群头像（sub_cmd=1，kernel 没有群 setter）：把 BdhUploadReq.filePath 换成源图；
+ *          sub_cmd=0 是群封面 → 不支持（实测 804x804 与 1080x1080、带/不带 clip 都被拒），直接放行原上传；
  *   21   → 资料卡封面：同样换 filePath。
  * 源图（均可在设置里改路径，留空用 zzz/ 下的默认名）：
- *   个人头像 set_header.png / 群头像 set_group_avatar.png / 群封面 set_group_cover.png / 资料卡封面 set_profile_cover.png。
+ *   个人头像 set_header.png / 群头像 set_group_avatar.png / 资料卡封面 set_profile_cover.png。
  * 实测：个人头像 1080x1080 PNG 493KB 通过（5846x5846 5.49MB 报 1004022）。
- * 群封面固定图要 ≥1080x610：804x804 被服务端拒，1080x1080 成功（clip_info 不是门槛）。
  * 结果写 zzz/setheader.log。
  */
 public final class SetHeaderUploadHelper {
@@ -38,13 +38,8 @@ public final class SetHeaderUploadHelper {
     private static final String LOG_FILE = "setheader.log";
     private static final String SRC_PNG = "set_header.png";
     private static final String SRC_GROUP_AVATAR = "set_group_avatar.png";
-    private static final String SRC_GROUP_COVER = "set_group_cover.png";
     private static final String SRC_PROFILE_COVER = "set_profile_cover.png";
     private static final SimpleDateFormat FMT = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
-
-    /** QQ 群封面默认裁剪框 1080x610（2027-01-02 17:27 实测成功请求里的 clip_info=0,235,1080,845 就是这个比例）。 */
-    private static final int COVER_W = 1080;
-    private static final int COVER_H = 610;
 
     /** 同一次系统时间 3 秒内只试一次（避免 BDH 重试回路把 setHeader 连打） */
     private static volatile long sLastTryAt = 0L;
@@ -89,9 +84,11 @@ public final class SetHeaderUploadHelper {
     }
 
     /**
-     * 群头像 / 群封面（cmd=3000）：kernel 没有群头像 setter（IKernelGroupService 213 个方法里只有 getGroupPortrait/getGroupAvatarWall），
+     * 群头像（cmd=3000，sub_cmd=1）：kernel 没有群头像 setter（IKernelGroupService 213 个方法里只有 getGroupPortrait/getGroupAvatarWall），
      * 所以改成「在上传前把 BdhUploadReq.filePath 换成固定原图」。
      * 用 bizInfo 区分是头像还是封面：GroupFace.UploadReq proto 的 field3(NewGroupFaceInfo) 里 field1=sub_cmd，1=群头像、0=群封面。
+     * 群封面（sub_cmd=0）不支持固定原图：2027-01-02 实测 804x804 / 1080x1080、clip 空 / 补 0,235,1080,845 全部被拒，
+     * 只能放行原上传（原图不裁剪那条路由 troop_cover_no_crop 负责）。
      */
     private static void onTroopUpload(Object req, long cmd, String file) {
         try {
@@ -102,41 +99,15 @@ public final class SetHeaderUploadHelper {
             Object bizObj = call(req, "getBizInfo");
             byte[] biz = (bizObj instanceof byte[]) ? (byte[]) bizObj : null;
             int sub = parseGroupSubCmd(biz);
-            String label; String configured; String defName;
-            if (sub == 1) { label = "群头像"; configured = ConfigManager.getSetHeaderGroupAvatarSrc(); defName = SRC_GROUP_AVATAR; }
-            else if (sub == 0) { label = "群封面"; configured = ConfigManager.getSetHeaderGroupCoverSrc(); defName = SRC_GROUP_COVER; }
-            else { log("BDH cmd=" + cmd + " sub_cmd=" + sub + " 无法区分群头像/群封面，跳过 file=" + file); return; }
-            String src = swapUploadFile(req, cmd, label, file, configured, defName);
-            if (sub == 0 && src != null) checkCoverSize(src);
+            if (sub == 0) {
+                log("[群封面] 固定原图直传不支持群封面（实测会被服务端拒），放行原上传: " + file);
+                return;
+            }
+            if (sub != 1) { log("BDH cmd=" + cmd + " sub_cmd=" + sub + " 不是群头像，跳过 file=" + file); return; }
+            swapUploadFile(req, cmd, "群头像", file, ConfigManager.getSetHeaderGroupAvatarSrc(), SRC_GROUP_AVATAR);
         } catch (Throwable t) {
             log("onTroopUpload 异常: " + t);
         }
-    }
-
-    /**
-     * 群封面（sub_cmd=0）对固定图尺寸有要求：2027-01-02 实测
-     *   804x804 → 服务端拒（19:51 ×2、21:15 ×2、21:45 ×2 全失败，无论 clip_info 空还是有）；
-     *   1080x1080 → 成功（17:27:56 与 21:46:25）。
-     * 这里只做提示，不改 biz（clip_info 不是门槛：17:27:56 群封面 clip 为空照样成功）。
-     */
-    private static void checkCoverSize(String src) {
-        try {
-            int[] d = imageDims(new File(src));
-            if (d == null) { log("[群封面] 固定图尺寸读不到: " + src); return; }
-            if (coverSizeTooSmall(d[0], d[1])) {
-                log("[群封面] 固定图偏小 " + d[0] + "x" + d[1] + "（建议 ≥" + COVER_W + "x" + COVER_H
-                        + "，实测 804x804 会被服务端拒）: " + src);
-            } else {
-                log("[群封面] 固定图尺寸 " + d[0] + "x" + d[1] + " OK");
-            }
-        } catch (Throwable t) {
-            log("[群封面] checkCoverSize 异常: " + t);
-        }
-    }
-
-    /** 群封面固定图是否偏小（宽 < 1080 或 高 < 610 视为偏小；实测 804x804 失败、1080x1080 成功）。 */
-    public static boolean coverSizeTooSmall(int imgW, int imgH) {
-        return imgW <= 0 || imgH <= 0 || imgW < COVER_W || imgH < COVER_H;
     }
 
     /** 从 cmd=3000 的 bizInfo（GroupFace.UploadReq proto）里取 sub_cmd：field3.field1；1=群头像、0=群封面，取不到返回 -1。 */

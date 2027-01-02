@@ -42,7 +42,7 @@ QQNT-Patcher 会在本地把官方 QQ 安装包拆开，通过直接修改 DEX �
 - **群头像上传原图** / **群封面上传原图**：设置群头像 / 群封面时跳过裁剪，`troopphoto/tmp/*_photo.tmp` 就是所选原图字节（群封面的 1080×610 比例是服务端归一化，非客户端裁剪）。
 - **绕过签名验证**：从其它 App 分享 / 授权登录时，用内置或自定义的「包名 → 原厂签名 MD5」映射顶替真实签名上报（内置 7 个常见 App，可在设置里自定义，移植自 TCQT `SignSpoof`）。
 - **允许三方 APP 访问私有存储**：在「高级」分类里打开后，可通过系统存储访问框架（SAF）让 MT 管理器等文件管理器读写 QQ 私有目录（`ZzzDocumentsProvider`，manifest 里默认不启用，只为开关服务）。
-- **固定原图直传（setHeader）**：换头像/群头像/群封面/资料卡封面时改用 `zzz/` 下的固定原图（默认 `set_header.png` / `set_group_avatar.png` / `set_group_cover.png` / `set_profile_cover.png`，可在配置里改路径）；个人头像走 `IKernelProfileService.setHeader` 直传（绕过客户端 JPEG 重编码、可保留 alpha），群头像/群封面/资料卡封面则把上传请求的 `filePath` 换成固定原图（kernel 无群头像 setter）。实测头像 1080×1080 PNG 通过（5846×5846 会报 1004022 尺寸超限），群/封面的固定图路径替换待实测。默认关闭。
+- **固定原图直传（setHeader）**：换头像/群头像/资料卡封面时改用 `zzz/` 下的固定原图（默认 `set_header.png` / `set_group_avatar.png` / `set_profile_cover.png`，可在配置里改路径）；个人头像走 `IKernelProfileService.setHeader` 直传（绕过客户端 JPEG 重编码、可保留 alpha），群头像/资料卡封面则把上传请求的 `filePath` 换成固定原图（kernel 无群头像 setter）。实测头像 1080×1080 PNG 通过（5846×5846 会报 1004022 尺寸超限）。群封面不支持（实测各种尺寸/clip 都被服务端拒，sub_cmd=0 直接放行原上传）。默认关闭。
 - **SSO 抓包（诊断）**：诊断用开关，默认关闭。打开后把 QQ 发出的 SSO / BDH / ProfileService 请求（命令名 + payload 十六进制）写进 `zzz/sso.log`，用于排查 OIDB 与头像上传等走 MSF 长链、HTTP 抓包看不到的请求；日志上限 16 MB，抓完记得关掉。
 
 > 另：本分支对 9.2.50 做了若干适配修复（侧滑栏精简的红点参数顺序、防撤回漫游同步、设置搜索节点方法签名等），并新增 `zzz/latest.log` 未捕获异常落盘。

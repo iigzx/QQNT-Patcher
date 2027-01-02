@@ -160,8 +160,26 @@ public final class SsoSpyHelper {
     public static void onTroopUploadRsp(Object fileMsg, Object rsp) {
         try {
             if (rsp == null) return;
+            // 挂钩点在 troop/helper/a.d 入口，此时 a.d 还没做 mergeFrom(FileMsg.bdhExtendInfo) ⇒ rsp 全是默认值。
+            // 这里自己先 merge 一遍（和 a.d 里同一个 mergeFrom 调用，重复 merge 同字节无害），才能读到真实 err_code。
+            int merged = -1;
+            try {
+                if (fileMsg != null) {
+                    java.lang.reflect.Field extF = fileMsg.getClass().getField("bdhExtendInfo");
+                    Object ext = extF.get(fileMsg);
+                    if (ext instanceof byte[] && ((byte[]) ext).length > 0) {
+                        rsp.getClass().getMethod("mergeFrom", byte[].class).invoke(rsp, (Object) ext);
+                        merged = ((byte[]) ext).length;
+                    } else {
+                        merged = 0;
+                    }
+                }
+            } catch (Throwable t) {
+                PLog.d(TAG, "onTroopUploadRsp merge: " + t);
+            }
             StringBuilder sb = new StringBuilder();
             sb.append(FMT.format(new Date())).append(" TROOP uploadRsp");
+            sb.append(" ext_len=").append(merged);
             sb.append(" err_code=").append(pbGet(rsp, "err_code"));
             sb.append(" err_msg=").append(pbGet(rsp, "err_msg"));
             sb.append(" result=").append(pbGet(rsp, "result"));
